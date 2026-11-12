@@ -10,7 +10,6 @@ const submitRouter = require('./routes/submit.js');
 const cors = require('cors');
 const aiRouter = require('./routes/aiChatting.js');
 const videoRouter = require('./routes/videoCreator.js');
-const { connectVideoCallSocket } = require('./controllers/videoCallSocket.js');
 
 const app = express();
 const server = http.createServer(app);
@@ -45,9 +44,6 @@ const InitalizeConnection = async () => {
         await Promise.all([main(), redisClient.connect()]);
         await require('./utils/repairUserIndex')();
         console.log("DB Connected");
-
-        // attach video-call socket AFTER DB is up
-        connectVideoCallSocket(server);
 
         const PORT = process.env.PORT || 3000;
         server.listen(PORT, () => {
