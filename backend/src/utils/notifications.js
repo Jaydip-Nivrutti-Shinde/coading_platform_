@@ -16,10 +16,7 @@ function feedQuery(user) {
   const types = privacyOf(user).notifyContests ? ['contest', 'results'] : [];
   return {
     $or: [
-      {
-        userId: user._id,
-        ...(privacyOf(user).notifyFollows ? {} : { type: { $ne: 'follow' } }),
-      },
+      { userId: user._id, type: { $ne: 'follow' } },
       {
         userId: null,
         type: { $in: types },
