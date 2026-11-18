@@ -4,17 +4,23 @@ const Block = require('../models/userBlock');
 const { fail } = require('./http');
 const privacyDefaults = {
   visibility: 'public',
-  discoverable: true,
   showActivity: false,
-  showConnections: true,
   showLocation: false,
-  notifyFollows: true,
   notifyContests: true,
 };
-const privacyOf = (user) => ({
-  ...privacyDefaults,
-  ...(user.privacy?.toObject?.() || user.privacy || {}),
-});
+const privacyOf = (user) => {
+  const stored = user.privacy?.toObject?.() || user.privacy || {};
+  const settings = { ...stored };
+  delete settings.discoverable;
+  delete settings.showConnections;
+  delete settings.notifyFollows;
+  return {
+    ...privacyDefaults,
+    ...settings,
+    // Preserve the old audience limit after removing the follow relationship.
+    visibility: settings.visibility === 'followers' ? 'private' : settings.visibility || privacyDefaults.visibility,
+  };
+};
 const subscribed = (user) =>
   user.role === 'admin' ||
   !!(
@@ -73,11 +79,6 @@ async function profileAccess(user, viewerId) {
     fail(404, 'User not found');
   const privacy = privacyOf(user);
   if (privacy.visibility === 'private') return false;
-  if (privacy.visibility === 'followers')
-    return !!(await require('../models/follow').exists({
-      follower: viewerId,
-      following: user._id,
-    }));
   return true;
 }
 function publicProfile(user, allowed = true) {
