@@ -33,12 +33,9 @@ const userSchema = new mongoose.Schema(
         github: { type: String, trim: true, maxlength: 200, default: '' },
         timezone: { type: String, default: 'Asia/Kolkata' },
         privacy: {
-            visibility: { type: String, enum: ['public', 'followers', 'private'], default: 'public' },
-            discoverable: { type: Boolean, default: true },
+            visibility: { type: String, enum: ['public', 'private'], default: 'public' },
             showActivity: { type: Boolean, default: false },
-            showConnections: { type: Boolean, default: true },
             showLocation: { type: Boolean, default: false },
-            notifyFollows: { type: Boolean, default: true },
             notifyContests: { type: Boolean, default: true }
         },
         subscription: {
@@ -69,7 +66,6 @@ const userSchema = new mongoose.Schema(
 userSchema.post('findOneAndDelete', async function (userInfo) {
     if (userInfo) {
       await mongoose.model('submission').deleteMany({ userId: userInfo._id });
-      await require('./follow').deleteMany({ $or: [{ follower: userInfo._id }, { following: userInfo._id }] });
       await require('./contestRegistration').deleteMany({ userId: userInfo._id });
       await require('./userBlock').deleteMany({ $or: [{ blocker: userInfo._id }, { blocked: userInfo._id }] });
       await require('./notification').deleteMany({ $or: [{ userId: userInfo._id }, { actorId: userInfo._id }] });
