@@ -14,7 +14,7 @@ const schema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['follow', 'contest', 'results', 'subscription'],
+      enum: ['contest', 'results', 'subscription'],
       required: true,
     },
     title: { type: String, required: true },
