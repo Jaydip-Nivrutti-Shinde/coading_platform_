@@ -304,8 +304,6 @@ export default function ProfilePage() {
     [tab, setTab] = useState('overview');
   const [edit, setEdit] = useState(false),
     [busy, setBusy] = useState(false),
-    [connections, setConnections] = useState(null),
-    [connectionType, setConnectionType] = useState(''),
     [success, setSuccess] = useState('');
   const load = useCallback(async () => {
     setError('');
@@ -317,42 +315,10 @@ export default function ProfilePage() {
   }, [userId]);
   useEffect(() => {
     setData(null);
-    setConnections(null);
-    setConnectionType('');
     setTab('overview');
     setSuccess('');
     load();
   }, [load]);
-  async function follow() {
-    setBusy(true);
-    setError('');
-    try {
-      await axiosClient[data.isFollowing ? 'delete' : 'put'](
-        `/profiles/${data.user._id}/follow`,
-      );
-      await load();
-    } catch (e) {
-      setError(apiErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function showConnections(type) {
-    setConnectionType(type);
-    setConnections(null);
-    try {
-      setConnections(
-        (
-          await axiosClient.get(
-            `/profiles/${data.user._id}/connections?type=${type}`,
-          )
-        ).data,
-      );
-    } catch (e) {
-      setConnectionType('');
-      setError(apiErrorMessage(e));
-    }
-  }
   const stats = data?.stats;
   return (
     <div className="arena-app">
@@ -373,9 +339,6 @@ export default function ProfilePage() {
                 <p className="arena-kicker">Your journey, in focus</p>
                 <h1>{data.own ? 'My profile' : 'Coder profile'}</h1>
               </div>
-              <Link className="arena-button secondary" to="/community">
-                Explore community
-              </Link>
             </div>
             <div className="arena-profile-layout">
               <aside className="arena-stack">
@@ -396,7 +359,7 @@ export default function ProfilePage() {
                   <p className="arena-muted pre-wrap">
                     {data.user.bio ||
                       (data.own
-                        ? 'Tell the community a little about yourself. Edit your profile to get started.'
+                        ? 'Add a little about yourself. Edit your profile to get started.'
                         : 'Building skills, one problem at a time.')}
                   </p>
                   {data.user.location && (
@@ -437,31 +400,13 @@ export default function ProfilePage() {
                         </a>
                       ),
                   )}
-                  {data.followers != null && (
-                    <div className="profile-social">
-                      <button onClick={() => showConnections('followers')}>
-                        <strong>{data.followers}</strong>Followers
-                      </button>
-                      <button onClick={() => showConnections('following')}>
-                        <strong>{data.following}</strong>Following
-                      </button>
-                    </div>
-                  )}
-                  {data.own ? (
+                  {data.own && (
                     <button
                       className="arena-button secondary full-width"
                       onClick={() => setEdit(true)}
                     >
                       <Pencil size={15} />
                       Edit profile
-                    </button>
-                  ) : (
-                    <button
-                      className={`arena-button full-width ${data.isFollowing ? 'secondary' : ''}`}
-                      disabled={busy}
-                      onClick={follow}
-                    >
-                      {data.isFollowing ? 'Unfollow' : 'Follow coder'}
                     </button>
                   )}
                   {data.own && (
@@ -807,8 +752,7 @@ export default function ProfilePage() {
                         : 'Activity is private'
                     }
                   >
-                    This coder controls which details they share with the
-                    community.
+                    This coder controls which details they share.
                   </Empty>
                 </section>
               )}
@@ -824,60 +768,6 @@ export default function ProfilePage() {
                   load();
                 }}
               />
-            )}
-            {connectionType && (
-              <div
-                className="arena-modal-backdrop"
-                onClick={(e) => {
-                  if (e.target === e.currentTarget) setConnectionType('');
-                }}
-              >
-                <Dialog
-                  label={connectionType}
-                  onClose={() => setConnectionType('')}
-                >
-                  <div className="arena-card-head">
-                    <h2 style={{ textTransform: 'capitalize' }}>
-                      {connectionType}
-                    </h2>
-                    <button
-                      aria-label="Close connections"
-                      className="icon-button"
-                      onClick={() => setConnectionType('')}
-                    >
-                      <X />
-                    </button>
-                  </div>
-                  {connections === null ? (
-                    <Loading />
-                  ) : !connections.length ? (
-                    <Empty title="No connections yet">
-                      Discover coders in the community.
-                    </Empty>
-                  ) : (
-                    connections.map((u) => (
-                      <Link
-                        key={u._id}
-                        to={`/profile/${u._id}`}
-                        onClick={() => setConnectionType('')}
-                        className="community-card space-top"
-                      >
-                        <span className="arena-avatar small">
-                          {u.firstName[0]}
-                        </span>
-                        <span>
-                          {u.firstName} {u.lastName}
-                        </span>
-                      </Link>
-                    ))
-                  )}
-                  {connections?.length === 100 && (
-                    <p className="arena-muted space-top">
-                      Showing the 100 most recent connections.
-                    </p>
-                  )}
-                </Dialog>
-              </div>
             )}
             <footer className="arena-footer">
               Built through practice. Measured by progress.
