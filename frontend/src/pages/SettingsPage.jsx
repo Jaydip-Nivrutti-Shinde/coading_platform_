@@ -7,29 +7,14 @@ import axiosClient from '../utils/axiosClient';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 const controls = [
   [
-    'discoverable',
-    'Appear in community search',
-    'Let other coders find your profile by name.',
-  ],
-  [
     'showActivity',
     'Share my coding activity',
     'Show your graphs, streaks, solved problems and contest history to people allowed to view your profile.',
   ],
   [
-    'showConnections',
-    'Show followers and following',
-    'Allow profile visitors to see your connection lists and counts.',
-  ],
-  [
     'showLocation',
     'Show my location',
     'Your location stays hidden unless you turn this on.',
-  ],
-  [
-    'notifyFollows',
-    'New follower notifications',
-    'Get an in-app notification when someone follows you.',
   ],
   [
     'notifyContests',
@@ -144,7 +129,6 @@ export default function SettingsPage() {
                   }
                 >
                   <option value="public">All signed-in coders</option>
-                  <option value="followers">My followers</option>
                   <option value="private">Only me</option>
                 </select>
                 <small>
@@ -181,8 +165,7 @@ export default function SettingsPage() {
             <section className="arena-card arena-form">
               <h2>Blocked accounts</h2>
               <p className="arena-muted">
-                Blocking removes follows in both directions and prevents profile
-                access. You can unblock at any time.
+                Blocking prevents profile access. You can unblock at any time.
               </p>
               {!data.blocks.length ? (
                 <Empty title="No blocked accounts">
@@ -208,8 +191,8 @@ export default function SettingsPage() {
             <section className="arena-card arena-form">
               <h2>Your data</h2>
               <p className="arena-muted space-top">
-                Download your profile, submissions, contest registrations,
-                following list and game results as JSON.
+                Download your profile, submissions, contest registrations and
+                game results as JSON.
               </p>
               <div className="row-actions space-top">
                 <button
