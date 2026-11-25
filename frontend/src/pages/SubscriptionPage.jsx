@@ -5,6 +5,7 @@ import AppNav from '../components/AppNav';
 import { ErrorBox, Loading, Empty, dateTime } from '../components/ArenaUI';
 import axiosClient from '../utils/axiosClient';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
+import AdminBackButton from '../components/AdminBackButton';
 export default function SubscriptionPage() {
   const [plan, setPlan] = useState(null),
     [error, setError] = useState('');
@@ -37,7 +38,7 @@ export default function SubscriptionPage() {
                 {[
                   'Practice problems and code submissions',
                   'Contests and shared rankings',
-                  'Profiles, community and activity graphs',
+                  'Profiles and activity graphs',
                   'All ten brain games and saved progress',
                 ].map((text) => (
                   <p className="plan-feature" key={text}>
@@ -163,6 +164,7 @@ export function AdminSubscriptions() {
     <div className="arena-app">
       <AppNav />
       <main className="arena-main">
+        <AdminBackButton className="mb-4" />
         <p className="arena-kicker">Admin workspace</p>
         <h1>Manage subscriptions</h1>
         <p className="arena-muted">
