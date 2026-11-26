@@ -5,6 +5,7 @@ import axiosClient from '../utils/axiosClient';
 import { useNavigate, useParams } from 'react-router';
 import { useEffect, useState } from 'react';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
+import AdminBackButton from './AdminBackButton';
 
 // Zod schema
 const problemSchema = z.object({
@@ -30,13 +31,20 @@ const problemSchema = z.object({
       language: z.enum(['C++', 'Java', 'JavaScript']),
       initialCode: z.string().min(1, 'Initial code is required')
     })
-  ).length(3, 'All three languages required'),
+  ).min(1, 'Add code for at least one language'),
   referenceSolution: z.array(
     z.object({
       language: z.enum(['C++', 'Java', 'JavaScript']),
       completeCode: z.string().min(1, 'Complete code is required')
     })
-  ).length(3, 'All three languages required')
+  ).min(1, 'Add a reference solution for at least one language')
+}).superRefine((data, context) => {
+  const starterLanguages = data.startCode.map(({ language }) => language).sort();
+  const solutionLanguages = data.referenceSolution.map(({ language }) => language).sort();
+  if (JSON.stringify(starterLanguages) !== JSON.stringify(solutionLanguages)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['referenceSolution'],
+      message: 'Add a reference solution for every language with a starter code.' });
+  }
 });
 
 const LANGUAGES = [
@@ -55,6 +63,7 @@ function AdminPanel() {
   const {
     register,
     control,
+    getValues,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting }
@@ -68,16 +77,8 @@ function AdminPanel() {
       // 🔴 FIX: Start with 1 empty test case so validation doesn't fail initially
       visibleTestCases: [{ input: '', output: '', explanation: '' }],
       hiddenTestCases: [{ input: '', output: '' }],
-      startCode: [
-        { language: 'C++', initialCode: '' },
-        { language: 'Java', initialCode: '' },
-        { language: 'JavaScript', initialCode: '' }
-      ],
-      referenceSolution: [
-        { language: 'C++', completeCode: '' },
-        { language: 'Java', completeCode: '' },
-        { language: 'JavaScript', completeCode: '' }
-      ]
+      startCode: [],
+      referenceSolution: []
     }
   });
 
@@ -99,6 +100,28 @@ function AdminPanel() {
     name: 'hiddenTestCases'
   });
 
+  const {
+    fields: startCodeFields,
+    append: appendStartCode,
+    remove: removeStartCode
+  } = useFieldArray({ control, name: 'startCode' });
+
+  const {
+    append: appendReferenceSolution,
+    remove: removeReferenceSolution
+  } = useFieldArray({ control, name: 'referenceSolution' });
+
+  const toggleCodeLanguage = language => {
+    const index = getValues('startCode').findIndex(item => item.language === language);
+    if (index >= 0) {
+      removeStartCode(index);
+      removeReferenceSolution(index);
+      return;
+    }
+    appendStartCode({ language, initialCode: '' });
+    appendReferenceSolution({ language, completeCode: '' });
+  };
+
   useEffect(() => {
     let cancelled = false;
     if (!problemId) return;
@@ -106,12 +129,12 @@ function AdminPanel() {
     setLoadError('');
     axiosClient.get(`/problem/edit/${problemId}`).then(({ data }) => {
       if (cancelled) return;
-      const languageFields = (field, codeKey) => LANGUAGES.map(({ key }) => ({
-        language: key,
-        [codeKey]: data[field]?.find(item => item.language.toLowerCase() === key.toLowerCase())?.[codeKey] || ''
-      }));
-      reset({ ...data, startCode: languageFields('startCode', 'initialCode'),
-        referenceSolution: languageFields('referenceSolution', 'completeCode') });
+      const orderedLanguageCodes = items => LANGUAGES.flatMap(({ key }) => {
+        const item = items?.find(code => code.language?.toLowerCase() === key.toLowerCase());
+        return item ? [{ ...item, language: key }] : [];
+      });
+      reset({ ...data, startCode: orderedLanguageCodes(data.startCode),
+        referenceSolution: orderedLanguageCodes(data.referenceSolution) });
     }).catch(error => {
       if (!cancelled) setLoadError(apiErrorMessage(error, 'Failed to load problem'));
     }).finally(() => { if (!cancelled) setLoading(false); });
@@ -132,10 +155,10 @@ function AdminPanel() {
     }
   };
 
-  const onInvalid = () => setSubmitError('Please complete all required fields, including test cases and code for each language.');
+  const onInvalid = () => setSubmitError('Complete the required problem details and test cases, then add a starter and reference solution for at least one selected language.');
 
   if (loading) return <div role="status" className="p-8">Loading problem...</div>;
-  if (loadError) return <div role="alert" className="alert alert-error m-4">{loadError}</div>;
+  if (loadError) return <div className="m-4"><AdminBackButton fallback={editing ? '/admin/update' : '/admin'} className="mb-4" /><div role="alert" className="alert alert-error">{loadError}</div></div>;
 
   const inputBase =
     'w-full rounded-xl bg-slate-900/60 border border-slate-700 text-slate-100 placeholder-slate-500 ' +
@@ -147,6 +170,7 @@ function AdminPanel() {
 
         <div className="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div>
+            <AdminBackButton fallback={editing ? '/admin/update' : '/admin'} className="mb-4" />
             <p className="text-xs uppercase tracking-[0.2em] text-indigo-400 font-semibold mb-1">
               Admin · Problem Builder
             </p>
@@ -299,11 +323,12 @@ function AdminPanel() {
                         <label className="label pb-1">
                           <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Input *</span>
                         </label>
-                        <input
+                        <textarea
                           id={`visibleTestCases.${index}.input`}
                           {...register(`visibleTestCases.${index}.input`)}
                           placeholder="e.g. nums = [2,7,11,15], target = 9"
-                          className={`${inputBase} ${errors?.visibleTestCases?.[index]?.input ? 'border-red-500/60' : ''}`}
+                          rows={2}
+                          className={`${inputBase} resize-y ${errors?.visibleTestCases?.[index]?.input ? 'border-red-500/60' : ''}`}
                         />
                         {errors?.visibleTestCases?.[index]?.input && (
                           <span className="text-red-400 text-xs mt-1">{errors.visibleTestCases[index].input.message}</span>
@@ -314,11 +339,12 @@ function AdminPanel() {
                         <label className="label pb-1">
                           <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Output *</span>
                         </label>
-                        <input
+                        <textarea
                           id={`visibleTestCases.${index}.output`}
                           {...register(`visibleTestCases.${index}.output`)}
                           placeholder="e.g. [0,1]"
-                          className={`${inputBase} ${errors?.visibleTestCases?.[index]?.output ? 'border-red-500/60' : ''}`}
+                          rows={2}
+                          className={`${inputBase} resize-y ${errors?.visibleTestCases?.[index]?.output ? 'border-red-500/60' : ''}`}
                         />
                         {errors?.visibleTestCases?.[index]?.output && (
                           <span className="text-red-400 text-xs mt-1">{errors.visibleTestCases[index].output.message}</span>
@@ -392,11 +418,12 @@ function AdminPanel() {
                         <label className="label pb-1">
                           <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Input *</span>
                         </label>
-                        <input
+                        <textarea
                           id={`hiddenTestCases.${index}.input`}
                           {...register(`hiddenTestCases.${index}.input`)}
                           placeholder="e.g. nums = [3,2,4], target = 6"
-                          className={`${inputBase} ${errors?.hiddenTestCases?.[index]?.input ? 'border-red-500/60' : ''}`}
+                          rows={2}
+                          className={`${inputBase} resize-y ${errors?.hiddenTestCases?.[index]?.input ? 'border-red-500/60' : ''}`}
                         />
                         {errors?.hiddenTestCases?.[index]?.input && (
                           <span className="text-red-400 text-xs mt-1">{errors.hiddenTestCases[index].input.message}</span>
@@ -407,11 +434,12 @@ function AdminPanel() {
                         <label className="label pb-1">
                           <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Output *</span>
                         </label>
-                        <input
+                        <textarea
                           id={`hiddenTestCases.${index}.output`}
                           {...register(`hiddenTestCases.${index}.output`)}
                           placeholder="e.g. [1,2]"
-                          className={`${inputBase} ${errors?.hiddenTestCases?.[index]?.output ? 'border-red-500/60' : ''}`}
+                          rows={2}
+                          className={`${inputBase} resize-y ${errors?.hiddenTestCases?.[index]?.output ? 'border-red-500/60' : ''}`}
                         />
                         {errors?.hiddenTestCases?.[index]?.output && (
                           <span className="text-red-400 text-xs mt-1">{errors.hiddenTestCases[index].output.message}</span>
@@ -432,8 +460,22 @@ function AdminPanel() {
             </div>
 
             <div className="p-6 space-y-8">
-              {LANGUAGES.map((lang, index) => (
-                <div key={lang.key} className="space-y-4">
+              <p className="text-sm text-slate-400">Choose the languages supported by this problem. Each selected language needs both a starter program and a complete reference solution; other languages can be left out.</p>
+              <div className="flex flex-wrap gap-2">
+                {LANGUAGES.map(lang => {
+                  const selected = startCodeFields.some(field => field.language === lang.key);
+                  return <button key={lang.key} type="button" aria-pressed={selected}
+                    onClick={() => toggleCodeLanguage(lang.key)} disabled={isSubmitting}
+                    className={`rounded-lg border px-4 py-2 text-sm font-semibold transition ${selected ? lang.badge : 'border-slate-700 bg-slate-950/50 text-slate-400 hover:border-slate-500'}`}>
+                    {selected ? '✓ ' : '+ '}{lang.key}
+                  </button>;
+                })}
+              </div>
+              {errors.startCode?.message && <p role="alert" className="text-red-400 text-sm">{errors.startCode.message}</p>}
+              {errors.referenceSolution?.message && <p role="alert" className="text-red-400 text-sm">{errors.referenceSolution.message}</p>}
+              {startCodeFields.map((field, index) => {
+                const lang = LANGUAGES.find(item => item.key === field.language);
+                return <div key={field.id} className="space-y-4">
                   <div className="flex items-center gap-3">
                     <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-mono font-semibold ${lang.badge}`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${lang.dot}`} />
@@ -445,7 +487,7 @@ function AdminPanel() {
                     <div className="form-control">
                       <label className="label pb-1.5">
                         <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-                          Initial Code *
+                          Initial Code ({lang.key}) *
                         </span>
                       </label>
                       <textarea
@@ -468,7 +510,7 @@ function AdminPanel() {
                     <div className="form-control">
                       <label className="label pb-1.5">
                         <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-                          Reference Solution *
+                          Reference Solution ({lang.key}) *
                         </span>
                       </label>
                       <textarea
@@ -492,8 +534,9 @@ function AdminPanel() {
                   {index < LANGUAGES.length - 1 && (
                     <div className="h-px bg-gradient-to-r from-transparent via-slate-800 to-transparent" />
                   )}
-                </div>
-              ))}
+                </div>;
+              })}
+              {!startCodeFields.length && <p className="rounded-xl border border-dashed border-slate-700 p-5 text-center text-sm text-slate-400">Select at least one language to add its starter code and reference solution.</p>}
             </div>
           </section>
 
