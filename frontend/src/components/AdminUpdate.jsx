@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import axiosClient from '../utils/axiosClient';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
+import AdminBackButton from './AdminBackButton';
 
 export default function AdminUpdate() {
   const [problems, setProblems] = useState([]);
@@ -19,7 +20,7 @@ export default function AdminUpdate() {
   }, []);
   return (
     <main className="container mx-auto p-6">
-      <Link to="/admin" className="btn btn-ghost mb-4">Back to admin</Link>
+      <AdminBackButton className="mb-4" />
       <h1 className="text-3xl font-bold mb-6">Update Problems</h1>
       {state?.message && <div role="status" className="alert alert-success mb-4">{state.message}</div>}
       {loading && <p role="status">Loading problems...</p>}
