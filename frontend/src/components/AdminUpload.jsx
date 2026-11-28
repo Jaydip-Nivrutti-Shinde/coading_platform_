@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { uploadVideo } from '../utils/uploadVideo';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 import axiosClient from '../utils/axiosClient'
+import AdminBackButton from './AdminBackButton';
 
 const pendingKey = problemId => `pending-video:${problemId}`;
 const readPendingUpload = problemId => {
@@ -96,6 +97,7 @@ function AdminUpload(){
     
       return (
         <div className="max-w-md mx-auto p-6">
+          <AdminBackButton fallback="/admin/video" className="mb-4" />
           <div className="card bg-base-100 shadow-xl">
             <div className="card-body">
               <h2 className="card-title">Upload Video</h2>
