@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import axiosClient from '../utils/axiosClient'
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 import { NavLink } from 'react-router';
+import AdminBackButton from './AdminBackButton';
 
 const AdminVideo = () => {
   const [problems, setProblems] = useState([]);
@@ -50,8 +51,11 @@ const AdminVideo = () => {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-64">
-        <span className="loading loading-spinner loading-lg"></span>
+      <div className="container mx-auto p-4">
+        <AdminBackButton />
+        <div className="flex justify-center items-center h-64">
+          <span className="loading loading-spinner loading-lg"></span>
+        </div>
       </div>
     );
   }
@@ -59,7 +63,7 @@ const AdminVideo = () => {
   return (
     <div className="container mx-auto p-4">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Video Upload and Delete</h1>
+        <div><AdminBackButton /><h1 className="text-3xl font-bold">Video Upload and Delete</h1></div>
       </div>
 
       {error && <div role="alert" className="alert alert-error mb-4">{error}</div>}
