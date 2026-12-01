@@ -28,7 +28,7 @@ const redisClient = createClient({
             }
             return Math.min(retries * 100, 3000);
         },
-        connectTimeout: 10000, // 10 seconds
+        connectTimeout: 10000, 
     },
 });
 
