@@ -8,7 +8,7 @@ function Admin() {
 
   const adminOptions = [
     { id: 'subscriptions', title: 'Manage Subscriptions', description: 'Grant, extend and revoke access to Pro learning resources', icon: Shield, color: 'btn-primary', bgColor: 'bg-primary/10', route: '/admin/subscriptions' },
-    { id: 'contests', title: 'Manage Contests', description: 'Schedule contests, follow participation, and publish final results', icon: Trophy, color: 'btn-primary', bgColor: 'bg-primary/10', route: '/contests' },
+    { id: 'contests', title: 'Manage Contests', description: 'Schedule contests, track participation, and publish final results', icon: Trophy, color: 'btn-primary', bgColor: 'bg-primary/10', route: '/contests' },
     {
       id: 'create',
       title: 'Create Problem',
