@@ -6,7 +6,6 @@ import {
   LogOut,
   Shield,
   Trophy,
-  Users,
   UserRound,
   Bell,
   Gamepad2,
@@ -62,9 +61,6 @@ export default function AppNav() {
               </NavLink>
               <NavLink to="/contests">
                 <Trophy size={17} /> Contests
-              </NavLink>
-              <NavLink to="/community">
-                <Users size={17} /> Community
               </NavLink>
               <NavLink to="/games">
                 <Gamepad2 size={17} />
