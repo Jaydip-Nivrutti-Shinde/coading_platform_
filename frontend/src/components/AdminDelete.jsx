@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import axiosClient from '../utils/axiosClient';
+import AdminBackButton from './AdminBackButton';
 
 const AdminDelete = () => {
   const [problems, setProblems] = useState([]);
@@ -55,7 +56,7 @@ const AdminDelete = () => {
   return (
     <div className="container mx-auto p-4">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Delete Problems</h1>
+        <div><AdminBackButton /><h1 className="text-3xl font-bold">Delete Problems</h1></div>
       </div>
 
       {/* Show Error Alert if there is any error */}
