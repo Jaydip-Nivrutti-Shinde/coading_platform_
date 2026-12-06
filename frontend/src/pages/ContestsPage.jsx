@@ -22,6 +22,7 @@ import {
 } from '../components/ArenaUI';
 import axiosClient from '../utils/axiosClient';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
+import AdminBackButton from '../components/AdminBackButton';
 
 export default function ContestsPage() {
   const { user } = useSelector((s) => s.auth);
@@ -128,7 +129,7 @@ export default function ContestsPage() {
             {filter === 'registered'
               ? 'Open a contest and register to save your place.'
               : user.role === 'admin'
-                ? 'Create a contest and invite the community to compete.'
+                ? 'Create a contest and invite coders to compete.'
                 : 'Check back soon for the next challenge.'}
           </Empty>
         ) : (
@@ -636,10 +637,11 @@ export function CreateContest() {
       <main className="arena-main">
         <div className="arena-topline">
           <div>
+            <AdminBackButton fallback="/contests" className="mb-4" />
             <p className="arena-kicker">Admin workspace</p>
             <h1>Create a contest</h1>
             <p className="arena-muted">
-              Bring the community together for a new challenge.
+              Invite participants to take on a new challenge.
             </p>
           </div>
           <Link to="/contests" className="arena-button secondary">
