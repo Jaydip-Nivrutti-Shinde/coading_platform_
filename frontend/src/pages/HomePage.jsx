@@ -154,9 +154,6 @@ export default function HomePage() {
               <Link to="/contests" className="arena-button secondary">
                 Browse contests
               </Link>
-              <Link to="/community" className="text-link">
-                Meet the community
-              </Link>
             </div>
           </section>
         </div>
