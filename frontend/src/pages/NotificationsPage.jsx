@@ -69,7 +69,7 @@ export default function NotificationsPage() {
             <p className="arena-kicker">Stay in the loop</p>
             <h1>Your notifications</h1>
             <p className="arena-muted">
-              Followers, upcoming challenges, and your latest account updates.
+              Upcoming contests and your latest account updates.
             </p>
           </div>
           <button
