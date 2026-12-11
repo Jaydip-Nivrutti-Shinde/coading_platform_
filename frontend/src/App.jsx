@@ -3,7 +3,6 @@ import './App.css';
 import './styles/arena.css';
 import './styles/experience.css';
 import ProfilePage from './pages/ProfilePage';
-import CommunityPage from './pages/CommunityPage';
 import ContestsPage, {
   ContestDetail,
   CreateContest,
@@ -28,8 +27,6 @@ import AdminDelete from './components/AdminDelete';
 import AdminVideo from './components/AdminVideo';
 import AdminUpdate from './components/AdminUpdate';
 import AdminUpload from './components/AdminUpload';
-import MeetingRoom from './pages/MeetingRoom';
-import VideoCallButton from './components/videoCall/VideoCallButton';
 
 function App() {
   const { isAuthenticated, user, loading, exam } = useSelector(
@@ -64,23 +61,8 @@ function App() {
     };
   }, [isAuthenticated, dispatch, location.pathname]);
   useEffect(() => {
-    if (inExam || !isAuthenticated) setActiveMeeting(null);
-  }, [inExam, isAuthenticated]);
-
-  // meeting state — jab set ho to overlay render hoga
-  const [activeMeeting, setActiveMeeting] = useState(null);
-
-  useEffect(() => {
     dispatch(checkAuth());
   }, [dispatch]);
-
-  const showVideoCallButton =
-    isAuthenticated &&
-    user?.role !== 'admin' &&
-    !activeMeeting &&
-    !inExam &&
-    !location.pathname.startsWith('/games') &&
-    !new URLSearchParams(location.search).has('contest');
 
   if (loading)
     return (
@@ -154,12 +136,6 @@ function App() {
             path="/profile/:userId"
             element={
               isAuthenticated ? <ProfilePage /> : <Navigate to="/login" />
-            }
-          />
-          <Route
-            path="/community"
-            element={
-              isAuthenticated ? <CommunityPage /> : <Navigate to="/login" />
             }
           />
           <Route
@@ -276,21 +252,6 @@ function App() {
         </Routes>
       </Suspense>
 
-      {/* Video Call FAB — only for logged-in non-admin users, when not in a meeting */}
-      {showVideoCallButton && (
-        <VideoCallButton
-          username={user?.firstName || ''}
-          onStartMeeting={(code) => setActiveMeeting(code)}
-        />
-      )}
-
-      {/* Floating meeting overlay — appears OVER any page, no background */}
-      {activeMeeting && (
-        <MeetingRoom
-          roomCode={activeMeeting}
-          onEndCall={() => setActiveMeeting(null)}
-        />
-      )}
     </>
   );
 }
