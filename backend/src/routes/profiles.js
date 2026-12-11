@@ -2,65 +2,18 @@ const router = require('express').Router();
 const User = require('../models/user');
 const Submission = require('../models/submissions');
 const Problem = require('../models/problem');
-const Follow = require('../models/follow');
 const Contest = require('../models/contest');
 const Registration = require('../models/contestRegistration');
 const { profileStats } = require('../utils/profileStats');
 const { route, id, fail } = require('../utils/http');
 const {
   privacyOf,
-  blockedIds,
   profileAccess,
   publicProfile,
 } = require('../utils/accessPolicy');
-const { notify } = require('../utils/notifications');
 router.use(require('../middlewares/userMiddleware'));
 const publicFields =
   '_id firstName lastName bio location website github createdAt role privacy';
-
-router.get(
-  '/',
-  route(async (req, res) => {
-    const search =
-      typeof req.query.search === 'string'
-        ? req.query.search.trim().slice(0, 80)
-        : '';
-    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const excluded = await blockedIds(req.user._id);
-    const users = await User.find({
-      _id: { $nin: excluded },
-      'privacy.discoverable': { $ne: false },
-      ...(search
-        ? {
-            $or: [
-              { firstName: { $regex: escaped, $options: 'i' } },
-              { lastName: { $regex: escaped, $options: 'i' } },
-            ],
-          }
-        : {}),
-    })
-      .select(publicFields)
-      .sort({ createdAt: -1 })
-      .limit(60)
-      .lean();
-    const follows = await Follow.find({ follower: req.user._id })
-      .select('following')
-      .lean();
-    const following = new Set(follows.map((f) => String(f.following)));
-    res.json(
-      users.map((user) => ({
-        ...publicProfile(
-          user,
-          privacyOf(user).visibility === 'public' ||
-            String(user._id) === String(req.user._id) ||
-            (privacyOf(user).visibility === 'followers' &&
-              following.has(String(user._id))),
-        ),
-        isFollowing: following.has(String(user._id)),
-      })),
-    );
-  }),
-);
 
 router.patch(
   '/me',
@@ -117,83 +70,6 @@ router.patch(
 );
 
 router.get(
-  '/:userId/connections',
-  route(async (req, res) => {
-    const userId = id(req.params.userId);
-    const owner = await User.findById(userId).select(publicFields).lean();
-    if (!owner) fail(404, 'User not found');
-    if (
-      String(userId) !== String(req.user._id) &&
-      (!(await profileAccess(owner, req.user._id)) ||
-        !privacyOf(owner).showConnections)
-    )
-      fail(403, 'This connection list is private');
-    const followers = req.query.type !== 'following';
-    const relations = await Follow.find(
-      followers ? { following: userId } : { follower: userId },
-    )
-      .populate({
-        path: followers ? 'follower' : 'following',
-        select: publicFields,
-      })
-      .sort({ createdAt: -1 })
-      .limit(100);
-    const excluded = new Set((await blockedIds(req.user._id)).map(String));
-    res.json(
-      relations
-        .map((f) => (followers ? f.follower : f.following))
-        .filter((u) => u && !excluded.has(String(u._id)))
-        .map((u) => publicProfile(u, privacyOf(u).visibility === 'public')),
-    );
-  }),
-);
-router.put(
-  '/:userId/follow',
-  route(async (req, res) => {
-    const target = id(req.params.userId);
-    if (String(req.user._id) === target)
-      fail(400, 'You cannot follow yourself');
-    const targetUser = await User.findById(target).lean();
-    if (!targetUser) fail(404, 'User not found');
-    await profileAccess(targetUser, req.user._id);
-    let inserted = false;
-    let followId;
-    await Follow.init();
-    try {
-      const result = await Follow.updateOne(
-        { follower: req.user._id, following: target },
-        { $setOnInsert: { follower: req.user._id, following: target } },
-        { upsert: true },
-      );
-      inserted = result.upsertedCount === 1;
-      followId = result.upsertedId;
-    } catch (error) {
-      if (error.code !== 11000) throw error;
-    }
-    if (inserted && privacyOf(targetUser).notifyFollows)
-      await notify({
-        key: `follow:${followId}`,
-        userId: target,
-        actorId: req.user._id,
-        type: 'follow',
-        title: 'A new follower',
-        message: `${req.user.firstName} started following you.`,
-        href: `/profile/${req.user._id}`,
-      });
-    res.json({ isFollowing: true });
-  }),
-);
-router.delete(
-  '/:userId/follow',
-  route(async (req, res) => {
-    await Follow.deleteOne({
-      follower: req.user._id,
-      following: id(req.params.userId),
-    });
-    res.json({ isFollowing: false });
-  }),
-);
-router.get(
   '/:userId',
   route(async (req, res) => {
     const userId =
@@ -214,17 +90,10 @@ router.get(
         stats: null,
         recentSubmissions: [],
         contests: [],
-        isFollowing: !!(await Follow.exists({
-          follower: req.user._id,
-          following: userId,
-        })),
       });
     const [
       submissions,
       problems,
-      followers,
-      following,
-      relationship,
       registrations,
     ] = await Promise.all([
       Submission.find({ userId })
@@ -232,9 +101,6 @@ router.get(
         .sort({ createdAt: -1 })
         .lean(),
       Problem.find().select('title difficulty tags').lean(),
-      Follow.countDocuments({ following: userId }),
-      Follow.countDocuments({ follower: userId }),
-      Follow.exists({ follower: req.user._id, following: userId }),
       Registration.find({ userId }).select('contestId').lean(),
     ]);
     const contests = await Contest.find({
@@ -256,9 +122,6 @@ router.get(
     res.json({
       user: own ? user : publicProfile(user),
       own,
-      followers: own || privacyOf(user).showConnections ? followers : null,
-      following: own || privacyOf(user).showConnections ? following : null,
-      isFollowing: !!relationship,
       activityPrivate: !own && !privacyOf(user).showActivity,
       stats:
         own || privacyOf(user).showActivity

@@ -1,7 +1,6 @@
 const router = require('express').Router();
 const User = require('../models/user');
 const Block = require('../models/userBlock');
-const Follow = require('../models/follow');
 const { route, id, fail } = require('../utils/http');
 const {
   privacyOf,
@@ -28,13 +27,10 @@ router.get(
         'firstName lastName email bio location website github timezone privacy createdAt subscription.expiresAt',
       )
       .lean();
-    const [submissions, registrations, follows, games] = await Promise.all([
+    const [submissions, registrations, games] = await Promise.all([
       require('../models/submissions').find({ userId: req.user._id }).lean(),
       require('../models/contestRegistration')
         .find({ userId: req.user._id })
-        .lean(),
-      Follow.find({ follower: req.user._id })
-        .select('following createdAt')
         .lean(),
       require('../models/gameSession')
         .find({ userId: req.user._id })
@@ -50,7 +46,6 @@ router.get(
       user,
       submissions,
       registrations,
-      following: follows,
       games,
     });
   }),
@@ -77,7 +72,7 @@ router.patch(
         const value = req.body[key];
         if (
           key === 'visibility'
-            ? !['public', 'followers', 'private'].includes(value)
+            ? !['public', 'private'].includes(value)
             : typeof value !== 'boolean'
         )
           fail(400, `Invalid ${key}`);
@@ -107,12 +102,6 @@ router.put(
     } catch (e) {
       if (e.code !== 11000) throw e;
     }
-    await Follow.deleteMany({
-      $or: [
-        { follower: req.user._id, following: target },
-        { follower: target, following: req.user._id },
-      ],
-    });
     res.json({ blocked: true });
   }),
 );
