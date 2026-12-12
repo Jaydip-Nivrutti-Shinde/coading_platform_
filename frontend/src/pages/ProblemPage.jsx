@@ -9,6 +9,10 @@ import axiosClient from '../utils/axiosClient';
 import SubmissionHistory from '../components/SubmissionHistory';
 import ChatAi from '../components/ChatAi';
 import Editorial from '../components/Editorial';
+import {
+  problemDisplayText,
+  problemExampleOutput,
+} from '../utils/problemDisplay';
 
 const langMap = {
   cpp: 'c++',
@@ -157,7 +161,11 @@ const ProblemPage = () => {
     const starter = problem.startCode?.find(
       (sc) => sc.language?.toLowerCase() === wanted,
     );
-    setCode(starter?.initialCode ?? '// Write your code here');
+    setCode(
+      starter
+        ? problemDisplayText(starter.initialCode, { code: true })
+        : '// Write your code here',
+    );
   }, [selectedLanguage, problem]);
 
   const handleEditorChange = (value) => {
@@ -353,7 +361,7 @@ const ProblemPage = () => {
 
                     <div className="prose prose-invert max-w-none">
                       <div className="text-[15px] leading-7 text-slate-300 whitespace-pre-wrap">
-                        {problem.description}
+                        {problemDisplayText(problem.description)}
                       </div>
                     </div>
 
@@ -376,24 +384,24 @@ const ProblemPage = () => {
                                 <span className="text-slate-500 min-w-[80px]">
                                   Input:
                                 </span>
-                                <span className="text-emerald-400">
-                                  {example.input}
+                                <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-emerald-400">
+                                  {problemDisplayText(example.input)}
                                 </span>
                               </div>
                               <div className="flex gap-3">
                                 <span className="text-slate-500 min-w-[80px]">
                                   Output:
                                 </span>
-                                <span className="text-amber-400">
-                                  {example.output}
+                                <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-amber-400">
+                                  {problemDisplayText(problemExampleOutput(example))}
                                 </span>
                               </div>
                               <div className="flex gap-3">
                                 <span className="text-slate-500 min-w-[80px]">
                                   Explanation:
                                 </span>
-                                <span className="text-slate-300">
-                                  {example.explanation}
+                                <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-slate-300">
+                                  {problemDisplayText(example.explanation)}
                                 </span>
                               </div>
                             </div>
