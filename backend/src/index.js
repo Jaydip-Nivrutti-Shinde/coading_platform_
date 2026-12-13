@@ -16,10 +16,14 @@ const server = http.createServer(app);
 app.disable('x-powered-by');
 app.use((req, res, next) => { res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' }); next(); });
 
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174,http://localhost:3000' || 'https://leetcode-frontend-195g.onrender.com')
-    .split(',').map(origin => origin.trim()).filter(Boolean);
+const allowedOrigins = (process.env.CORS_ORIGINS || 'https://leetcode-frontend-195g.onrender.com,http://localhost:5173,http://localhost:5174,http://localhost:3000')
+    .split(',').map(origin => origin.trim().replace(/\/$/, '')).filter(Boolean);
 app.use(cors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+        // Allow non-browser requests without an Origin header, and only reflect
+        // explicitly trusted browser origins when credentials are enabled.
+        callback(null, !origin || allowedOrigins.includes(origin.replace(/\/$/, '')));
+    },
     credentials: true
 }));
 

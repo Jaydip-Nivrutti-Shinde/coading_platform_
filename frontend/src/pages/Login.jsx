@@ -85,6 +85,7 @@ function Login() {
               </label>
               <input
                 type="email"
+                autoComplete="email"
                 placeholder="john@example.com"
                 className={`w-full px-4 py-2.5 bg-[#0d1117] border rounded-lg text-slate-200 placeholder-slate-600 text-sm transition-all focus:outline-none focus:ring-2 ${
                   errors.email
@@ -111,6 +112,7 @@ function Login() {
               <div className="relative">
                 <input
                   type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   placeholder="••••••••"
                   className={`w-full px-4 py-2.5 pr-11 bg-[#0d1117] border rounded-lg text-slate-200 placeholder-slate-600 text-sm transition-all focus:outline-none focus:ring-2 ${
                     errors.password
