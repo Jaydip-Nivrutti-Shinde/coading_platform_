@@ -6,6 +6,12 @@ const redisClient = require('../config/redis');
 
 const duplicateMessage = 'An account with this email or username already exists. Please log in.';
 const sendError = (res, status, message) => res.status(status).json({ message });
+const authCookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    path: '/',
+};
 const safeUser = (user) => ({
     _id: user._id,
     firstName: user.firstName,
@@ -18,13 +24,7 @@ function issueToken(user, res) {
     if (!process.env.JWT_KEY)
         throw Object.assign(new Error('Authentication is not configured.'), { status: 503 });
     const token = jwt.sign({ _id: user._id }, process.env.JWT_KEY, { expiresIn: '1h' });
-    res.cookie('token', token, {
-        maxAge: 60 * 60 * 1000,
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        path: '/',
-    });
+    res.cookie('token', token, { ...authCookieOptions, maxAge: 60 * 60 * 1000 });
 }
 
 function registrationFields(body) {
@@ -92,12 +92,7 @@ const logout = async (req, res) => {
                 await redisClient.set(`token:${token}`, 'Blocked', { EX: remainingSeconds });
             }
         }
-        res.clearCookie('token', {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-            path: '/',
-        });
+        res.clearCookie('token', authCookieOptions);
         return res.status(200).json({ message: 'Logged out successfully' });
     } catch {
         return sendError(res, 503, 'Logout could not be completed. Please try again.');
@@ -121,12 +116,7 @@ const adminRegister = async (req, res) => {
 const deleteProfile = async (req, res) => {
     try {
         await User.findByIdAndDelete(req.user._id);
-        res.clearCookie('token', {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-            path: '/',
-        });
+        res.clearCookie('token', authCookieOptions);
         return res.status(200).json({ message: 'Account deleted successfully' });
     } catch {
         return sendError(res, 500, 'Account could not be deleted. Please try again.');
