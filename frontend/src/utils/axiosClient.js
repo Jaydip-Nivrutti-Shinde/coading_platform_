@@ -1,7 +1,9 @@
 import axios from "axios"
 
 const axiosClient =  axios.create({
-    baseURL: import.meta.env.VITE_API_URL || 'https://coding-platform-backend-iezm.onrender.com',
+    // Keep hosted requests pinned to the deployed API. A stale VITE_API_URL in
+    // the static site's build environment can otherwise send auth to an old host.
+    baseURL: 'https://coding-platform-backend-iezm.onrender.com',
     withCredentials: true,
     headers: {
         'Content-Type': 'application/json'
