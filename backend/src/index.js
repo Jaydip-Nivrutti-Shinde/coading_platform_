@@ -16,7 +16,7 @@ const server = http.createServer(app);
 app.disable('x-powered-by');
 app.use((req, res, next) => { res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' }); next(); });
 
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174,http://localhost:3000')
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174,http://localhost:3000' || 'https://leetcode-frontend-195g.onrender.com')
     .split(',').map(origin => origin.trim()).filter(Boolean);
 app.use(cors({
     origin: allowedOrigins,
