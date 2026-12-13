@@ -4,25 +4,29 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, NavLink } from 'react-router';
-import { registerUser } from '../authSlice';
+import { clearSignupError, registerUser } from '../authSlice';
 
 const signupSchema = z.object({
-  firstName: z.string().min(3, "Minimum character should be 3"),
-  email: z.string().email("Invalid Email"),
-  password: z.string().min(8, "Password is too weak")
+  firstName: z.string().trim().min(3, "First name must have at least 3 characters").max(20, "First name must be at most 20 characters"),
+  email: z.string().trim().email("Invalid Email"),
+  password: z.string().min(8, "Password must have at least 8 characters").max(128, "Password must be 128 characters or fewer").regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/, "Use uppercase and lowercase letters, a number, and a symbol")
 });
 
 function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { isAuthenticated, loading } = useSelector((state) => state.auth);
+  const { isAuthenticated, loading, signupError } = useSelector((state) => state.auth);
 
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm({ resolver: zodResolver(signupSchema) });
+
+  useEffect(() => {
+    dispatch(clearSignupError());
+  }, [dispatch]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -61,6 +65,7 @@ function Signup() {
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            {signupError && <div role="alert" className="arena-error">{signupError} {/already exists/i.test(String(signupError)) && <NavLink to="/login" className="font-semibold underline">Login</NavLink>}</div>}
             {/* First Name */}
             <div>
               <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">

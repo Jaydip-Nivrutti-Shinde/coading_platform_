@@ -14,10 +14,13 @@ const getLanguageById = (lang) => {
 
 
 const submitBatch = async (submissions) => {
+    if (!Array.isArray(submissions) || submissions.length === 0 || submissions.length > 100) {
+        throw Object.assign(new Error('Judge batch must contain between 1 and 100 test cases'), { status: 400 });
+    }
 
     const options = {
         method: "POST",
-        timeout: 15000,
+        timeout: 10000,
         url: "https://judge0-ce.p.rapidapi.com/submissions/batch",
 
         params: {
@@ -84,25 +87,33 @@ const submitToken = async (resultToken) => {
     };
 
 
-    const maxAttempts = 30;
+    const deadline = Date.now() + 45000;
 
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    while (Date.now() < deadline) {
 
         try {
 
-            const response = await axios.request(options);
+            const response = await axios.request({ ...options, timeout: Math.min(5000, deadline - Date.now()) });
 
             const submissions = response.data?.submissions || [];
 
+            if (submissions.length !== resultToken.length) {
+                throw Object.assign(new Error('Judge returned an incomplete result batch'), { status: 502 });
+            }
+
+            if (submissions.some((result) => !Number.isInteger(Number(result?.status_id)))) {
+                throw Object.assign(new Error('Judge returned a malformed result'), { status: 502 });
+            }
+
             const isResultObtained = submissions.length === resultToken.length && submissions.every(
-                (result) => result.status_id > 2
+                (result) => Number(result.status_id) > 2
             );
 
             if (isResultObtained) {
                 return submissions;
             }
 
-            await waiting(1000);
+            await waiting(Math.min(1000, Math.max(0, deadline - Date.now())));
 
         } catch (error) {
 
@@ -114,7 +125,7 @@ const submitToken = async (resultToken) => {
         }
     }
 
-    throw new Error("Judge0 execution timeout");
+    throw Object.assign(new Error('Code execution timed out while waiting for the judge.'), { status: 504 });
 };
 
 

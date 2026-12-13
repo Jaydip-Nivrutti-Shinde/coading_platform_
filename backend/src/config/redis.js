@@ -16,11 +16,11 @@
 const { createClient } = require('redis');
 
 const redisClient = createClient({
-    username: 'default',
+    username: process.env.REDIS_USER || 'default',
     password: process.env.REDIS_PASS,
     socket: {
-        host: 'cinnabar-ocean-fall-31218.db.redis.io',
-        port: 18354,
+        host: process.env.REDIS_HOST || 'cinnabar-ocean-fall-31218.db.redis.io',
+        port: Number(process.env.REDIS_PORT || 18354),
         reconnectStrategy: (retries) => {
             if (retries > 10) {
                 console.log('[Redis] Too many reconnects, giving up');

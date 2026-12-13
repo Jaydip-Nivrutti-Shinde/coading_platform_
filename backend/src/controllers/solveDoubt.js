@@ -146,24 +146,29 @@ const { GoogleGenAI } = require("@google/genai");
 
 const solveDoubt = async (req, res) => {
     try {
-        const { messages, title, description, testCases, startCode } = req.body;
+        const { messages, title, description, testCases, startCode } = req.body || {};
+        if (!process.env.GEMINI_KEY) return res.status(503).json({ message: 'AI tutoring is not configured.' });
+        if (!Array.isArray(messages) || messages.length < 1 || messages.length > 40)
+            return res.status(400).json({ message: 'Send between 1 and 40 chat messages.' });
+        if (typeof title !== 'string' || typeof description !== 'string' || title.length > 200 || description.length > 12000)
+            return res.status(400).json({ message: 'Problem context is invalid.' });
 
-        if (!messages || !Array.isArray(messages)) {
-            return res.status(400).json({ message: "Messages array is required" });
+        const conversation = [];
+        let totalCharacters = 0;
+        for (const message of messages) {
+            const text = message?.parts?.[0]?.text ?? message?.content;
+            if (!['user', 'model'].includes(message?.role) || typeof text !== 'string' || text.length > 4000)
+                return res.status(400).json({ message: 'Chat messages must have a valid role and contain up to 4,000 characters.' });
+            totalCharacters += text.length;
+            conversation.push(`${message.role}: ${text}`);
         }
+        if (totalCharacters > 16000) return res.status(413).json({ message: 'This conversation is too long. Start a new chat.' });
 
         const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_KEY });
-
-        // ✅ FIX: Handle both {parts:[{text}]} and {content} formats
-        const conversationText = messages
-            .map(m => {
-                const text = m.parts?.[0]?.text || m.content || "";
-                return `${m.role}: ${text}`;
-            })
-            .join("\n");
+        const conversationText = conversation.join('\n');
 
         const response = await ai.models.generateContent({
-            model: "gemini-3.5-flash-lite",
+            model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
             contents: conversationText,
             config: {
                 systemInstruction: ` You are an expert DSA tutor. Help ONLY with the current problem.
@@ -186,18 +191,12 @@ const solveDoubt = async (req, res) => {
 
         const answer = response.text; // ✅ generateContent me yeh kaam karta hai
 
-        if (!answer) {
-            return res.status(500).json({ message: "Empty AI response" });
-        }
+        if (!answer) return res.status(502).json({ message: 'The AI service returned an empty response. Please try again.' });
 
         return res.status(200).json({ message: answer });
 
-    } catch (err) {
-        console.error("solveDoubt error:", err);
-        return res.status(500).json({
-            message: "Internal server error",
-            details: err.message
-        });
+    } catch {
+        return res.status(502).json({ message: 'The AI tutoring service is temporarily unavailable. Please try again.' });
     }
 };
 

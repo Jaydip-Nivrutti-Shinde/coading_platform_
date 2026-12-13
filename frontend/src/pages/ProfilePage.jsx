@@ -21,8 +21,8 @@ import {
   ErrorBox,
   Loading,
   Stat,
-  dateTime,
 } from '../components/ArenaUI';
+import { dateTime } from '../utils/dateTime';
 import axiosClient from '../utils/axiosClient';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 import { updateAuthProfile } from '../authSlice';
@@ -303,7 +303,6 @@ export default function ProfilePage() {
     [error, setError] = useState(''),
     [tab, setTab] = useState('overview');
   const [edit, setEdit] = useState(false),
-    [busy, setBusy] = useState(false),
     [success, setSuccess] = useState('');
   const load = useCallback(async () => {
     setError('');
@@ -410,38 +409,9 @@ export default function ProfilePage() {
                     </button>
                   )}
                   {data.own && (
-                    <div className="row-actions space-top">
-                      <Link className="text-link" to="/settings">
-                        Privacy & notifications
-                      </Link>
-                      <Link className="text-link" to="/subscription">
-                        My subscription
-                      </Link>
-                    </div>
-                  )}
-                  {!data.own && (
-                    <button
-                      className="text-link space-top"
-                      disabled={busy}
-                      onClick={async () => {
-                        setBusy(true);
-                        try {
-                          await axiosClient.put(
-                            `/account/blocks/${data.user._id}`,
-                          );
-                          setData(null);
-                          setError(
-                            'User blocked. Manage blocked accounts in Privacy settings.',
-                          );
-                        } catch (e) {
-                          setError(apiErrorMessage(e));
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                    >
-                      Block this coder
-                    </button>
+                    <Link className="text-link space-top" to="/subscription">
+                      My subscription
+                    </Link>
                   )}
                 </section>
                 {stats && (
@@ -746,13 +716,10 @@ export default function ProfilePage() {
               ) : (
                 <section className="arena-card">
                   <Empty
-                    title={
-                      data.restricted
-                        ? 'This profile is private'
-                        : 'Activity is private'
-                    }
+                    title="Activity isn’t displayed on public profiles"
                   >
-                    This coder controls which details they share.
+                    Coding activity and contest history are only available on
+                    your own profile.
                   </Empty>
                 </section>
               )}

@@ -24,7 +24,17 @@ const submissionSchema = new Schema({
   },
   status: {
     type: String,
-    enum: ['pending', 'accepted', 'wrong', 'error'],
+    enum: [
+      'pending',
+      'accepted',
+      'wrong',
+      'compilation_error',
+      'runtime_error',
+      'time_limit',
+      'execution_error',
+      'internal_error',
+      'error',
+    ],
     default: 'pending'
   },
   runtime: {
@@ -39,6 +49,10 @@ const submissionSchema = new Schema({
     type: String,
     default: ''
   },
+  errorType: { type: String, default: '' },
+  compilerOutput: { type: String, default: '' },
+  stderr: { type: String, default: '' },
+  stdout: { type: String, default: '' },
   testCasesPassed: {
     type: Number,
     default: 0
@@ -52,7 +66,7 @@ const submissionSchema = new Schema({
 });
 
 
-submissionSchema.index({userId:1 , problemId:1});
+submissionSchema.index({ userId: 1, problemId: 1, createdAt: -1 });
 submissionSchema.index({ contestId: 1, userId: 1, createdAt: 1 });
 
 

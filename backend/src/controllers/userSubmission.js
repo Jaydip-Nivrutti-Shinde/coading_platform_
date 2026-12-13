@@ -1,178 +1,176 @@
 const Problem = require('../models/problem');
+const Contest = require('../models/contest');
 const Submission = require('../models/submissions');
 const User = require('../models/user');
 const { getLanguageById, submitBatch, submitToken } = require('../utils/problemUtility');
 const { id, fail } = require('../utils/http');
 const { validateParticipation } = require('../utils/contestScoring');
 const { activeContest } = require('../utils/accessPolicy');
+const { normalizeJudgeResults } = require('../utils/judgeResults');
+
+const MAX_CODE_LENGTH = 100000;
+
+function parseCodeRequest(body) {
+  const code = body?.code;
+  let language = typeof body?.language === 'string' ? body.language.trim().toLowerCase() : '';
+  if (language === 'cpp') language = 'c++';
+  if (typeof code !== 'string' || !code.trim() || code.length > MAX_CODE_LENGTH)
+    fail(400, `Enter code up to ${MAX_CODE_LENGTH} characters`);
+  if (!getLanguageById(language)) fail(400, 'Unsupported programming language');
+  return { code, language, languageId: getLanguageById(language) };
+}
+
+async function contestForRequest(req, problemId) {
+  const contestId = req.body?.contestId || null;
+  const live = await activeContest(req.user);
+  if (live && String(contestId) !== String(live._id))
+    fail(409, 'Use the contest workspace to submit while your contest is live.');
+  if (!contestId) {
+    if (req.user.role !== 'admin' && await Contest.exists({ problems: problemId, endsAt: { $gt: new Date() } }))
+      fail(403, 'This problem is reserved for its contest. Enter through the contest workspace.');
+    return null;
+  }
+  if (req.user.role === 'admin') fail(403, 'Administrators cannot compete');
+  return validateParticipation(contestId, req.user._id, problemId);
+}
+
+async function execute(problem, code, languageId, testCases) {
+  if (!Array.isArray(testCases) || !testCases.length)
+    fail(400, 'No test cases are configured for this problem');
+  if (!process.env.JUDGE0_KEY) fail(503, 'Code judging is not configured');
+  const submissions = await submitBatch(
+    testCases.map((test) => ({
+      source_code: code,
+      language_id: languageId,
+      stdin: test.input,
+      expected_output: test.output,
+    })),
+  );
+  if (
+    !Array.isArray(submissions) ||
+    submissions.length !== testCases.length ||
+    submissions.some((item) => typeof item?.token !== 'string' || !item.token)
+  )
+    fail(502, 'The judge returned invalid submission tokens. Please try again.');
+  const results = await submitToken(submissions.map((item) => item.token));
+  return normalizeJudgeResults(results, testCases.length);
+}
 
 const submitCode = async (req, res) => {
-    let submittedResult;
-    try {
-        const userId = req.user._id;
-        const problemId = id(req.params.id);
-        let { code, language, contestId = null } = req.body || {};
-        language = typeof language === 'string' ? language.toLowerCase() : '';
-        if (language === 'cpp') language = 'c++';
-        if (typeof code !== 'string' || !code.trim() || code.length > 100000) fail(400, 'Enter code up to 100,000 characters');
-        const languageId = getLanguageById(language);
-        if (!languageId) fail(400, 'Unsupported language');
-        let contest;
-        const live = await activeContest(req.user);
-        if (live && String(contestId) !== String(live._id)) fail(409, 'Use the contest workspace to submit while your contest is live.');
-        if (contestId) {
-            if (req.user.role === 'admin') fail(403, 'Administrators cannot compete');
-            contest = await validateParticipation(contestId, userId, problemId);
-        }
-        const problem = await Problem.findById(problemId);
-        if (!problem) fail(404, 'Problem not found');
-        if (!problem.hiddenTestCases.length) fail(400, 'This problem has no judging tests');
-        if (!process.env.JUDGE0_KEY) fail(503, 'Code judging is not configured');
-        const submittedAt = new Date();
-        if (contest && submittedAt >= contest.endsAt) fail(409, 'The contest has ended');
-        // Record receipt time before judging: a verdict may arrive after the contest closes.
-        submittedResult = await Submission.create({ userId, problemId, contestId, code, language,
-            createdAt: submittedAt, status: 'pending', testCasesTotal: problem.hiddenTestCases.length });
-        const batch = await submitBatch(problem.hiddenTestCases.map(test => ({
-            source_code: code, language_id: languageId, stdin: test.input, expected_output: test.output
-        })));
-        const results = await submitToken(batch.map(result => result.token));
-        let passed = 0, runtime = 0, memory = 0, status = 'accepted', errorMessage = '';
-        for (const test of results) {
-            runtime += (parseFloat(test.time) || 0) * 1000;
-            memory = Math.max(memory, test.memory || 0);
-            if (test.status_id === 3) { passed++; continue; }
-            if ([13, 14].includes(test.status_id)) {
-                status = 'error'; errorMessage = 'Judge service unavailable. Please retry.';
-                break;
-            }
-            status = test.status_id === 4 ? 'wrong' : 'error';
-            errorMessage = test.stderr || test.compile_output || test.message || (status === 'wrong' ? 'Wrong answer' : 'Execution error');
-        }
-        Object.assign(submittedResult, { status, testCasesPassed: passed, runtime, memory, errorMessage });
-        await submittedResult.save();
-        if (status === 'accepted') await User.updateOne({ _id: userId }, { $addToSet: { problemSolved: problemId } });
-        return res.status(201).json({ accepted: status === 'accepted', status,
-            totalTestCases: submittedResult.testCasesTotal, passedTestCases: passed, runtime, memory,
-            error: status === 'accepted' ? null : errorMessage });
-    } catch (error) {
-        if (submittedResult) {
-            await Submission.updateOne({ _id: submittedResult._id, status: 'pending' },
-                { $set: { status: 'error', errorMessage: 'Judge service unavailable. Please retry.' } });
-        }
-        return res.status(error.status || 502).json({ message: error.status ? error.message : 'Code judging failed. Please try again.' });
+  let submission;
+  try {
+    const problemId = id(req.params.id);
+    const { code, language, languageId } = parseCodeRequest(req.body);
+    const [contest, problem] = await Promise.all([
+      contestForRequest(req, problemId),
+      Problem.findById(problemId),
+    ]);
+    if (!problem) fail(404, 'Problem not found');
+    if (!problem.hiddenTestCases?.length) fail(400, 'This problem has no judging tests');
+    if (contest && new Date() >= contest.endsAt) fail(409, 'The contest has ended');
+
+    const submittedAt = new Date();
+    submission = await Submission.create({
+      userId: req.user._id,
+      problemId,
+      contestId: contest?._id || null,
+      code,
+      language,
+      createdAt: submittedAt,
+      status: 'pending',
+      testCasesTotal: problem.hiddenTestCases.length,
+    });
+
+    const outcome = await execute(problem, code, languageId, problem.hiddenTestCases);
+    Object.assign(submission, {
+      status: outcome.status,
+      testCasesPassed: outcome.passed,
+      runtime: outcome.runtimeMs,
+      memory: outcome.memory,
+      errorMessage: outcome.error,
+      compilerOutput: outcome.compilerOutput,
+      stderr: outcome.stderr,
+      stdout: outcome.stdout,
+      errorType: outcome.label,
+    });
+    await submission.save();
+    if (outcome.accepted)
+      await User.updateOne({ _id: req.user._id }, { $addToSet: { problemSolved: problemId } });
+
+    return res.status(201).json({
+      accepted: outcome.accepted,
+      status: outcome.status,
+      errorType: outcome.label,
+      totalTestCases: outcome.total,
+      passedTestCases: outcome.passed,
+      runtime: outcome.runtimeMs,
+      memory: outcome.memory,
+      error: outcome.error || null,
+      compilerOutput: outcome.compilerOutput || null,
+      stderr: outcome.stderr || null,
+      stdout: outcome.stdout,
+    });
+  } catch (error) {
+    if (submission) {
+      try {
+        await Submission.updateOne(
+          { _id: submission._id, status: 'pending' },
+          {
+            $set: {
+              status: 'error',
+              errorMessage: error.status ? error.message : 'Code judging failed. Please try again.',
+              errorType: error.status >= 502 ? 'Judge Service Error' : 'Execution Error',
+            },
+          },
+        );
+      } catch {
+        // Preserve the original execution failure for the response.
+      }
     }
+    return res.status(error.status || 502).json({
+      message: error.status ? error.message : 'Code judging failed. Please try again.',
+      ...(submission ? { submissionId: submission._id } : {}),
+    });
+  }
 };
 
 const runCode = async (req, res) => {
+  try {
+    const problemId = id(req.params.id);
+    const { code, languageId } = parseCodeRequest(req.body);
+    await contestForRequest(req, problemId);
+    const problem = await Problem.findById(problemId)
+      .select('visibleTestCases')
+      .lean();
+    if (!problem) fail(404, 'Problem not found');
+    if (!problem.visibleTestCases?.length) fail(400, 'This problem has no visible test cases');
+    const outcome = await execute(problem, code, languageId, problem.visibleTestCases);
+    return res.status(200).json({
+      success: outcome.accepted,
+      status: outcome.status,
+      errorType: outcome.label,
+      testCases: outcome.tests.map((test, index) => ({
+        ...test,
+        stdin: problem.visibleTestCases[index].input,
+        expected_output: problem.visibleTestCases[index].output,
+        status_id: test.statusId,
+      })),
+      testCasesPassed: outcome.passed,
+      totalTestCases: outcome.total,
+      runtime: outcome.runtimeMs / 1000,
+      runtimeMs: outcome.runtimeMs,
+      memory: outcome.memory,
+      errorMessage: outcome.error || null,
+      compilerOutput: outcome.compilerOutput || null,
+      stderr: outcome.stderr || null,
+      stdout: outcome.stdout,
+    });
+  } catch (error) {
+    return res.status(error.status || 502).json({
+      message: error.status ? error.message : 'Code execution is temporarily unavailable.',
+      errorType: error.status === 502 ? 'Judge Service Error' : 'Execution Error',
+    });
+  }
+};
 
-    try {
-
-        const userId = req.user._id;
-        const problemId = req.params.id;
-        const live = await activeContest(req.user);
-        if (live && String(req.body.contestId) !== String(live._id)) fail(409, 'Use the contest workspace while your contest is live.');
-        if (req.body.contestId) await validateParticipation(req.body.contestId, userId, problemId);
-
-        let { code, language } = req.body;
-
-        if (!userId || !code || !problemId || !language) {
-            return res.status(400).send("Some field missing");
-        }
-
-        // Fetch the problem from database
-        const problem = await Problem.findById(problemId);
-
-        if (!problem) {
-            return res.status(404).send("Problem not found");
-        }
-
-        // Convert cpp to c++
-        if (language === "cpp") {
-            language = "c++";
-        }
-
-        // Get Judge0 language ID
-        const languageId = getLanguageById(language);
-
-        if (!languageId) {
-            return res.status(400).send("Unsupported language");
-        }
-
-        // Check visible test cases
-        if (!problem.visibleTestCases || problem.visibleTestCases.length === 0) {
-            return res.status(400).send("No visible test cases found");
-        }
-
-        // Prepare submissions
-        const submissions = problem.visibleTestCases.map((testcase) => ({
-            source_code: code,
-            language_id: languageId,
-            stdin: testcase.input,
-            expected_output: testcase.output
-        }));
-
-        // Submit code to Judge0
-        const submitResult = await submitBatch(submissions);
-
-        const resultToken = submitResult.map(
-            (value) => value.token
-        );
-
-        // Get result from Judge0
-        const testResult = await submitToken(resultToken);
-
-        let testCasesPassed = 0;
-        let runtime = 0;
-        let memory = 0;
-        let status = true;
-        let errorMessage = null;
-
-        // Check test cases
-        for (const test of testResult) {
-
-            if (test.status_id == 3) {
-
-                testCasesPassed++;
-
-                runtime += parseFloat(test.time || 0);
-
-                memory = Math.max(
-                    memory,
-                    test.memory || 0
-                );
-
-            } else {
-
-                status = false;
-
-                errorMessage =
-                    test.stderr ||
-                    test.compile_output ||
-                    test.message ||
-                    "Wrong Answer";
-            }
-        }
-
-        return res.status(201).json({
-            success: status,
-            testCases: testResult,
-            testCasesPassed,
-            totalTestCases: problem.visibleTestCases.length,
-            runtime,
-            memory,
-            errorMessage
-        });
-
-    } catch (err) {
-
-        console.error("Run Code Error:", err);
-
-        return res.status(err.status || 502).json({ message: err.status ? err.message : 'Code execution is temporarily unavailable.' });
-    }
-};  
-
-
-module.exports = {submitCode,runCode};
-
-
+module.exports = { submitCode, runCode, parseCodeRequest };

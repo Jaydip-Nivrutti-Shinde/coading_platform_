@@ -91,6 +91,7 @@ import axiosClient from "../utils/axiosClient";
 import { Send } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { apiErrorMessage } from "../utils/apiErrorMessage";
 
 function ChatAi({ problem }) {
     const [messages, setMessages] = useState([
@@ -106,6 +107,7 @@ function ChatAi({ problem }) {
     }, [messages, loading]);
 
     const onSubmit = async (data) => {
+        if (loading) return;
         const userMessage = { role: "user", parts: [{ text: data.message }] };
 
         // ✅ FIX: Build updated array SYNCHRONOUSLY
@@ -129,10 +131,9 @@ function ChatAi({ problem }) {
                 { role: "model", parts: [{ text: response.data.message }] }
             ]);
         } catch (error) {
-            console.error("API Error:", error);
             setMessages(prev => [
                 ...prev,
-                { role: "model", parts: [{ text: "⚠️ Error: Could not reach AI." }] }
+                { role: "model", parts: [{ text: `⚠️ ${apiErrorMessage(error, "Could not reach the AI tutor.")}` }] }
             ]);
         } finally {
             setLoading(false);
@@ -189,6 +190,7 @@ function ChatAi({ problem }) {
                     <input
                         placeholder="Ask me anything about this problem..."
                         className="input input-bordered flex-1"
+                        maxLength={4000}
                         disabled={loading}
                         {...register("message", { required: true, minLength: 2 })}
                     />

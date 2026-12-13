@@ -11,6 +11,10 @@ const userMiddleware = async (req, res, next) => {
         }
 
         // 2. Check Redis blocklist FIRST to save DB calls if logged out
+        if (!process.env.JWT_KEY)
+            return res.status(503).json({ message: 'Authentication is not configured.' });
+        if (!redisClient.isReady)
+            return res.status(503).json({ message: 'Session service is unavailable. Please try again.' });
         const isBlocked = await redisClient.exists(`token:${token}`);
         if (isBlocked) {
             throw new Error("Token has been revoked or logged out");
@@ -35,10 +39,9 @@ const userMiddleware = async (req, res, next) => {
 
         next();
     } catch (err) {
-        return res.status(401).json({
-            error: "Unauthorized access",
-            details: err.message
-        });
+        if (err.name === 'TokenExpiredError' || err.name === 'JsonWebTokenError' || err.message === 'Authentication token is missing' || err.message === 'Token has been revoked or logged out' || err.message === 'Invalid token payload')
+            return res.status(401).json({ message: 'Your session is invalid or has expired. Please log in again.' });
+        return res.status(503).json({ message: 'Authentication service is temporarily unavailable.' });
     }
 };
 

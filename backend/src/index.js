@@ -16,12 +16,14 @@ const server = http.createServer(app);
 app.disable('x-powered-by');
 app.use((req, res, next) => { res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' }); next(); });
 
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174,http://localhost:3000')
+    .split(',').map(origin => origin.trim()).filter(Boolean);
 app.use(cors({
-    origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:3000'],
+    origin: allowedOrigins,
     credentials: true
 }));
 
-app.use(express.json({ limit: '50mb' }));
+app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 
 app.use('/user', authRouter);
@@ -38,9 +40,19 @@ app.use('/games', require('./routes/games'));
 
 // health check
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
+app.use((req, res) => res.status(404).json({ message: 'Endpoint not found.' }));
+app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    const status = error.status || (error.type === 'entity.too.large' ? 413 : 500);
+    res.status(status).json({
+        message: status === 413 ? 'Request body is too large.' : 'Unable to complete this request. Please try again.',
+    });
+});
 
 const InitalizeConnection = async () => {
     try {
+        if (!process.env.DB_CONNECT_STRING) throw new Error('DB_CONNECT_STRING is required');
+        if (!process.env.JWT_KEY) throw new Error('JWT_KEY is required');
         await Promise.all([main(), redisClient.connect()]);
         await require('./utils/repairUserIndex')();
         console.log("DB Connected");
@@ -51,7 +63,7 @@ const InitalizeConnection = async () => {
         });
     }
     catch (err) {
-        console.log("Error in index.js: " + err);
+        console.error(`Startup failed: ${err.message}`);
     }
 };
 

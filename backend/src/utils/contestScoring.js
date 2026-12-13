@@ -54,7 +54,8 @@ function scoreContest(contest, registrations, submissions) {
           solved++;
           penalty += problemPenalty;
         } else if (
-          ['wrong', 'error'].includes(submission.status) &&
+          ['wrong', 'error', 'compilation_error', 'runtime_error', 'time_limit', 'execution_error'].includes(submission.status) &&
+          !['Judge Service Error', 'Judge Timeout'].includes(submission.errorType) &&
           !submission.errorMessage?.startsWith('Judge service unavailable')
         ) {
           wrong[key] = (wrong[key] || 0) + 1;
@@ -96,7 +97,7 @@ async function leaderboard(contest) {
       contestId: contest._id,
       createdAt: { $gte: contest.startsAt, $lt: contest.endsAt },
     })
-      .select('userId problemId status createdAt errorMessage')
+      .select('userId problemId status createdAt errorMessage errorType')
       .lean(),
   ]);
   return scoreContest(contest, registrations, submissions);

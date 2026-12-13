@@ -185,12 +185,15 @@
 
 import { useState, useEffect, useRef } from 'react';
 import axiosClient from '../utils/axiosClient';
+import { apiErrorMessage } from '../utils/apiErrorMessage';
 
 const SubmissionHistory = ({ problemId }) => {
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedSubmission, setSelectedSubmission] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
   const modalRef = useRef(null);
 
   useEffect(() => {
@@ -219,8 +222,7 @@ const SubmissionHistory = ({ problemId }) => {
       } catch (err) {
         if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
         if (!isMounted) return;
-        setError('Failed to fetch submission history');
-        console.error(err);
+        setError(apiErrorMessage(err, 'Failed to fetch submission history'));
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -249,6 +251,11 @@ const SubmissionHistory = ({ problemId }) => {
     switch (status) {
       case 'accepted': return 'badge-success';
       case 'wrong': return 'badge-error';
+      case 'compilation_error':
+      case 'runtime_error':
+      case 'time_limit':
+      case 'execution_error':
+      case 'internal_error':
       case 'error': return 'badge-warning';
       case 'pending': return 'badge-info';
       default: return 'badge-neutral';
@@ -264,7 +271,7 @@ const SubmissionHistory = ({ problemId }) => {
 
   const formatRuntime = (runtime) => {
     if (typeof runtime !== 'number' || isNaN(runtime)) return 'N/A';
-    return `${runtime.toFixed(3)}s`;
+    return `${(runtime / 1000).toFixed(3)}s`;
   };
 
   const formatDate = (dateString) => {
@@ -275,7 +282,25 @@ const SubmissionHistory = ({ problemId }) => {
 
   const capitalize = (str) => {
     if (!str || typeof str !== 'string') return 'Unknown';
-    return str.charAt(0).toUpperCase() + str.slice(1);
+    return str.replaceAll('_', ' ').replace(/^\w/, (letter) => letter.toUpperCase());
+  };
+
+  const openSubmission = async (submission) => {
+    setSelectedSubmission(submission);
+    setDetailLoading(true);
+    setDetailError('');
+    try {
+      const { data } = await axiosClient.get(
+        `/problem/submittedProblem/${problemId}/${submission._id}`,
+      );
+      setSelectedSubmission((current) =>
+        current?._id === submission._id ? data : current,
+      );
+    } catch (requestError) {
+      setDetailError(apiErrorMessage(requestError, 'Unable to load submission details'));
+    } finally {
+      setDetailLoading(false);
+    }
   };
 
   if (loading) {
@@ -347,7 +372,7 @@ const SubmissionHistory = ({ problemId }) => {
                     <td>
                       <button
                         className="btn btn-sm btn-outline"
-                        onClick={() => setSelectedSubmission(sub)}
+                        onClick={() => openSubmission(sub)}
                       >
                         Code
                       </button>
@@ -399,6 +424,11 @@ const SubmissionHistory = ({ problemId }) => {
                   </div>
                 </div>
               )}
+              {detailError && <div role="alert" className="alert alert-error mt-2">{detailError}</div>}
+              {detailLoading && <p role="status" className="mt-2">Loading submission details…</p>}
+              {selectedSubmission.compilerOutput && <pre className="mt-2 max-h-48 overflow-auto rounded bg-gray-900 p-3 text-sm">{selectedSubmission.compilerOutput}</pre>}
+              {selectedSubmission.stderr && <pre className="mt-2 max-h-48 overflow-auto rounded bg-gray-900 p-3 text-sm">stderr: {selectedSubmission.stderr}</pre>}
+              {selectedSubmission.stdout && <pre className="mt-2 max-h-48 overflow-auto rounded bg-gray-900 p-3 text-sm">stdout: {selectedSubmission.stdout}</pre>}
             </div>
 
             <pre className="p-4 bg-gray-900 text-gray-100 rounded overflow-x-auto max-h-96">

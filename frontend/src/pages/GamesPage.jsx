@@ -7,8 +7,8 @@ import {
   ErrorBox,
   Loading,
   Stat,
-  dateTime,
 } from '../components/ArenaUI';
+import { dateTime } from '../utils/dateTime';
 import axiosClient from '../utils/axiosClient';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 export default function GamesPage() {

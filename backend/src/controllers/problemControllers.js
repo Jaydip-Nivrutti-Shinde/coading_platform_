@@ -7,6 +7,7 @@ const Contest = require('../models/contest');
 const { activeContest, resourcesAllowed, subscribed, noExam } = require('../utils/accessPolicy');
 const { validateParticipation } = require('../utils/contestScoring');
 const { validateProblem, verifyReferenceSolutions } = require('../utils/problemValidation');
+const { id: parseId } = require('../utils/http');
 
 const fail = (res, error) => res.status(error.status || (error.name === 'ValidationError' ? 400 : 500)).json({
     success: false,
@@ -126,21 +127,36 @@ const submittedProblem = async(req,res)=>{
 
   try{
     await noExam(req.user);
-   
-     
-    const userId = req.user._id;
-    
-    const problemId = req.params.pid;
-   const ans = await Submission.find({userId,problemId});
-
-
-  return res.status(200).json(ans);
+    const problemId = parseId(req.params.pid);
+    const ans = await Submission.find({ userId: req.user._id, problemId })
+      .select('-code -compilerOutput -stderr -stdout')
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(50)
+      .lean();
+    return res.status(200).json(ans);
 
   }
   catch(err){
      return fail(res, err);
   }
 }
+
+const getSubmissionDetails = async (req, res) => {
+    try {
+        await noExam(req.user);
+        const problemId = parseId(req.params.pid);
+        const submissionId = parseId(req.params.submissionId);
+        const submission = await Submission.findOne({
+            _id: submissionId,
+            problemId,
+            userId: req.user._id,
+        }).select('code language status runtime memory errorMessage errorType compilerOutput stderr stdout testCasesPassed testCasesTotal createdAt').lean();
+        if (!submission) return res.status(404).json({ message: 'Submission not found' });
+        return res.json(submission);
+    } catch (error) {
+        return fail(res, error);
+    }
+};
 
 module.exports = {
     createProblem,
@@ -150,7 +166,8 @@ module.exports = {
     getProblemById,
     getProblemForEdit,
     solvedAllProblembyUser,
-    submittedProblem
+    submittedProblem,
+    getSubmissionDetails,
 };
 
 

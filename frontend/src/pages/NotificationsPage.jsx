@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Bell, CheckCheck } from 'lucide-react';
 import AppNav from '../components/AppNav';
-import { Empty, ErrorBox, Loading, dateTime } from '../components/ArenaUI';
+import { Empty, ErrorBox, Loading } from '../components/ArenaUI';
+import { dateTime } from '../utils/dateTime';
 import axiosClient from '../utils/axiosClient';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 export default function NotificationsPage() {

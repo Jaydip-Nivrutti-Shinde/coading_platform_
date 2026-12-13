@@ -18,8 +18,8 @@ import {
   Loading,
   Stat,
   Status,
-  dateTime,
 } from '../components/ArenaUI';
+import { dateTime } from '../utils/dateTime';
 import axiosClient from '../utils/axiosClient';
 import { apiErrorMessage } from '../utils/apiErrorMessage';
 import AdminBackButton from '../components/AdminBackButton';

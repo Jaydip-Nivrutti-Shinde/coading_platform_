@@ -1,25 +1,23 @@
 const Notification = require('../models/notification');
-const { privacyOf } = require('./accessPolicy');
-async function notify(event) {
+async function notify(event, options = {}) {
   await Notification.init();
   try {
     await Notification.updateOne(
       { key: event.key },
       { $setOnInsert: event },
-      { upsert: true },
+      { upsert: true, ...options },
     );
   } catch (error) {
     if (error.code !== 11000) throw error;
   }
 }
 function feedQuery(user) {
-  const types = privacyOf(user).notifyContests ? ['contest', 'results'] : [];
   return {
     $or: [
       { userId: user._id, type: { $ne: 'follow' } },
       {
         userId: null,
-        type: { $in: types },
+        type: { $in: ['contest', 'results'] },
         createdAt: { $gte: user.createdAt },
       },
     ],

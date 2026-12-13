@@ -2,7 +2,7 @@ const express = require('express');
 
 const problemRouter =  express.Router();
 const adminMiddleware = require("../middlewares/adminMiddleware");
-const {createProblem,updateProblem,deleteProblem,getProblemById,getProblemForEdit,getAllProblem,solvedAllProblembyUser,submittedProblem} = require("../controllers/problemControllers");
+const {createProblem,updateProblem,deleteProblem,getProblemById,getProblemForEdit,getAllProblem,solvedAllProblembyUser,submittedProblem,getSubmissionDetails} = require("../controllers/problemControllers");
 const userMiddleware = require("../middlewares/userMiddleware");
 const { route, id, fail } = require('../utils/http');
 const { resourcesAllowed } = require('../utils/accessPolicy');
@@ -25,6 +25,7 @@ problemRouter.get("/problemById/:id",userMiddleware,getProblemById);
 problemRouter.get("/getAllProblem",userMiddleware, getAllProblem);
 problemRouter.get("/problemSolvedByUser",userMiddleware, solvedAllProblembyUser);
 problemRouter.get("/submittedProblem/:pid",userMiddleware,submittedProblem);
+problemRouter.get("/submittedProblem/:pid/:submissionId",userMiddleware,getSubmissionDetails);
 
 
 module.exports = problemRouter ;

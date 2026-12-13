@@ -13,8 +13,23 @@ async function validateProblem(body, creator) {
         if (typeof payload[field] !== 'string' || !payload[field].trim()) throw invalid(`${field} is required`);
         payload[field] = payload[field].trim();
     }
+    if (payload.title.length > 120) throw invalid('title must be at most 120 characters');
+    if (payload.description.length > 12000) throw invalid('description must be at most 12,000 characters');
     for (const field of ['visibleTestCases', 'hiddenTestCases', 'startCode', 'referenceSolution']) {
         if (!Array.isArray(payload[field]) || !payload[field].length) throw invalid(`${field} must be a non-empty array`);
+    }
+    if (payload.visibleTestCases.length + payload.hiddenTestCases.length > 30)
+        throw invalid('A problem can contain at most 30 total test cases');
+    if (payload.startCode.length > 3 || payload.referenceSolution.length > 3)
+        throw invalid('Only the three supported programming languages can be configured');
+    for (const [field, cases] of [['visibleTestCases', payload.visibleTestCases], ['hiddenTestCases', payload.hiddenTestCases]]) {
+        for (const testCase of cases) {
+            if (typeof testCase?.input !== 'string' || testCase.input.length > 20000 ||
+                typeof testCase?.output !== 'string' || testCase.output.length > 20000)
+                throw invalid(`${field} inputs and outputs must be text up to 20,000 characters`);
+            if (field === 'visibleTestCases' && (typeof testCase.explanation !== 'string' || testCase.explanation.length > 4000))
+                throw invalid('Visible test case explanations must be text up to 4,000 characters');
+        }
     }
     for (const field of ['startCode', 'referenceSolution']) {
         const seen = new Set();
@@ -24,7 +39,7 @@ async function validateProblem(body, creator) {
             if (seen.has(language)) throw invalid(`Duplicate language: ${code.language}`);
             seen.add(language);
             const source = field === 'startCode' ? code.initialCode : code.completeCode;
-            if (typeof source !== 'string' || !source.trim()) throw invalid(`Code is required for ${code.language}`);
+            if (typeof source !== 'string' || !source.trim() || source.length > 100000) throw invalid(`Code is required and must be at most 100,000 characters for ${code.language}`);
         }
     }
     const starters = payload.startCode.map(code => code.language.toLowerCase()).sort();

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import './App.css';
 import './styles/arena.css';
 import './styles/experience.css';
@@ -10,7 +10,6 @@ import ContestsPage, {
 import { Routes, Route, Navigate, useLocation } from 'react-router';
 import axiosClient from './utils/axiosClient';
 import { setExamSession } from './authSlice';
-import SettingsPage from './pages/SettingsPage';
 import NotificationsPage from './pages/NotificationsPage';
 import SubscriptionPage, { AdminSubscriptions } from './pages/SubscriptionPage';
 const GamesPage = lazy(() => import('./pages/GamesPage'));
@@ -35,6 +34,7 @@ function App() {
   const dispatch = useDispatch();
   const location = useLocation();
   const [examCheckedPath, setExamCheckedPath] = useState('');
+  const checkingExpiredSession = useRef(false);
   const inExam = !!(exam && new Date(exam.endsAt) > new Date());
   useEffect(() => {
     if (!isAuthenticated) {
@@ -63,6 +63,17 @@ function App() {
   useEffect(() => {
     dispatch(checkAuth());
   }, [dispatch]);
+  useEffect(() => {
+    const onExpiredSession = () => {
+      if (checkingExpiredSession.current) return;
+      checkingExpiredSession.current = true;
+      dispatch(checkAuth()).finally(() => {
+        checkingExpiredSession.current = false;
+      });
+    };
+    window.addEventListener('arena:session-expired', onExpiredSession);
+    return () => window.removeEventListener('arena:session-expired', onExpiredSession);
+  }, [dispatch]);
 
   if (loading)
     return (
@@ -88,12 +99,6 @@ function App() {
         }
       >
         <Routes>
-          <Route
-            path="/settings"
-            element={
-              isAuthenticated ? <SettingsPage /> : <Navigate to="/login" />
-            }
-          />
           <Route
             path="/notifications"
             element={

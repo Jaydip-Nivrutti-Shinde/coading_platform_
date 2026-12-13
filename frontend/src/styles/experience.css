@@ -1,30 +1,22 @@
-.settings-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 19px 0;
-  border-bottom: 1px solid #2c3548;
-}
-.settings-toggle strong {
-  font-size: 15px;
-  font-weight: 650;
-}
-.settings-toggle p {
-  font-size: 14px;
-  color: #99a7bf;
-  margin-top: 4px;
-  max-width: 600px;
-}
-.settings-toggle input {
-  width: 20px;
-  height: 20px;
-  accent-color: #a68af2;
-  flex-shrink: 0;
-  cursor: pointer;
-}
 .notification-bell {
   position: relative;
+}
+.nav-auth-error {
+  position: absolute;
+  right: 16px;
+  top: calc(100% + 8px);
+  z-index: 20;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 10px 12px;
+  color: #fecaca;
+  background: #3b1720;
+  border: 1px solid #7f1d1d;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.request-highlight {
+  outline: 1px solid #a78bfa;
+  background: rgb(167 139 250 / 8%);
 }
 .notification-count {
   position: absolute;
@@ -746,9 +738,6 @@
   }
   .exam-header p {
     font-size: 12px;
-  }
-  .settings-toggle {
-    gap: 15px;
   }
   .notification-item {
     padding: 17px 6px;

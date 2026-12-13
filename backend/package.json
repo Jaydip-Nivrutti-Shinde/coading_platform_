@@ -7,10 +7,7 @@
     "test": "node --test test/*.test.js",
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
-    "test:unit": "node --test --experimental-test-isolation=none test/video-metadata.test.js",
-    "test:integration": "node --test test/problem-flows.test.js test/profiles-contests.test.js test/privacy-access-games.test.js",
-    "test:browser": "node test/browser-flows.cjs",
-    "test:privacy-games-browser": "node test/privacy-games-browser.cjs"
+    "test:unit": "node --test test/*.test.js"
   },
   "keywords": [],
   "author": "",

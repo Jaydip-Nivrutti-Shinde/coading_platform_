@@ -6,14 +6,10 @@ const Contest = require('../models/contest');
 const Registration = require('../models/contestRegistration');
 const { profileStats } = require('../utils/profileStats');
 const { route, id, fail } = require('../utils/http');
-const {
-  privacyOf,
-  profileAccess,
-  publicProfile,
-} = require('../utils/accessPolicy');
+const { publicProfile } = require('../utils/accessPolicy');
 router.use(require('../middlewares/userMiddleware'));
 const publicFields =
-  '_id firstName lastName bio location website github createdAt role privacy';
+  '_id firstName lastName bio website github createdAt role';
 
 router.patch(
   '/me',
@@ -81,34 +77,24 @@ router.get(
       )
       .lean();
     if (!user) fail(404, 'User not found');
-    const allowed = await profileAccess(user, req.user._id);
-    if (!allowed)
-      return res.json({
-        user: publicProfile(user, false),
-        own: false,
-        restricted: true,
-        stats: null,
-        recentSubmissions: [],
-        contests: [],
-      });
-    const [
-      submissions,
-      problems,
-      registrations,
-    ] = await Promise.all([
-      Submission.find({ userId })
-        .select('problemId language status createdAt')
-        .sort({ createdAt: -1 })
-        .lean(),
-      Problem.find().select('title difficulty tags').lean(),
-      Registration.find({ userId }).select('contestId').lean(),
-    ]);
-    const contests = await Contest.find({
-      _id: { $in: registrations.map((r) => r.contestId) },
-    })
-      .select('title startsAt endsAt resultsPublished results')
-      .sort({ startsAt: -1 })
-      .lean();
+    const [submissions, problems, registrations] = own
+      ? await Promise.all([
+          Submission.find({ userId })
+            .select('problemId language status createdAt')
+            .sort({ createdAt: -1 })
+            .lean(),
+          Problem.find().select('title difficulty tags').lean(),
+          Registration.find({ userId }).select('contestId').lean(),
+        ])
+      : [[], [], []];
+    const contests = own
+      ? await Contest.find({
+          _id: { $in: registrations.map((r) => r.contestId) },
+        })
+          .select('title startsAt endsAt resultsPublished results')
+          .sort({ startsAt: -1 })
+          .lean()
+      : [];
     const contestHistory = contests.map((c) => ({
       _id: c._id,
       title: c.title,
@@ -122,21 +108,16 @@ router.get(
     res.json({
       user: own ? user : publicProfile(user),
       own,
-      activityPrivate: !own && !privacyOf(user).showActivity,
-      stats:
-        own || privacyOf(user).showActivity
-          ? profileStats(submissions, problems, user.timezone)
-          : null,
-      recentSubmissions:
-        own || privacyOf(user).showActivity
-          ? submissions.slice(0, 15).map((s) => ({
-              ...s,
-              problem:
-                problems.find((p) => String(p._id) === String(s.problemId)) ||
-                null,
-            }))
-          : [],
-      contests: own || privacyOf(user).showActivity ? contestHistory : [],
+      stats: own ? profileStats(submissions, problems, user.timezone) : null,
+      recentSubmissions: own
+        ? submissions.slice(0, 15).map((s) => ({
+            ...s,
+            problem:
+              problems.find((p) => String(p._id) === String(s.problemId)) ||
+              null,
+          }))
+        : [],
+      contests: own ? contestHistory : [],
     });
   }),
 );

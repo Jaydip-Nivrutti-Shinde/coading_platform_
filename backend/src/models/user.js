@@ -32,12 +32,6 @@ const userSchema = new mongoose.Schema(
         website: { type: String, trim: true, maxlength: 200, default: '' },
         github: { type: String, trim: true, maxlength: 200, default: '' },
         timezone: { type: String, default: 'Asia/Kolkata' },
-        privacy: {
-            visibility: { type: String, enum: ['public', 'private'], default: 'public' },
-            showActivity: { type: Boolean, default: false },
-            showLocation: { type: Boolean, default: false },
-            notifyContests: { type: Boolean, default: true }
-        },
         subscription: {
             expiresAt: { type: Date, default: null },
             grantedBy: { type: Schema.Types.ObjectId, ref: 'User' }
@@ -67,7 +61,6 @@ userSchema.post('findOneAndDelete', async function (userInfo) {
     if (userInfo) {
       await mongoose.model('submission').deleteMany({ userId: userInfo._id });
       await require('./contestRegistration').deleteMany({ userId: userInfo._id });
-      await require('./userBlock').deleteMany({ $or: [{ blocker: userInfo._id }, { blocked: userInfo._id }] });
       await require('./notification').deleteMany({ $or: [{ userId: userInfo._id }, { actorId: userInfo._id }] });
       await require('./notificationRead').deleteMany({ userId: userInfo._id });
       await require('./gameSession').deleteMany({ userId: userInfo._id });

@@ -17,11 +17,6 @@ export function Dialog({ children, onClose, label, labelledBy }) {
     </section>
   );
 }
-export const dateTime = (value) =>
-  new Date(value).toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
 export function Empty({ title, children }) {
   return (
     <div className="arena-empty">

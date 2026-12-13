@@ -3,25 +3,29 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, NavLink } from 'react-router';
-import { loginUser } from "../authSlice";
+import { clearLoginError, loginUser } from "../authSlice";
 import { useEffect, useState } from 'react';
 
 const loginSchema = z.object({
-  email: z.string().email("Invalid Email"),
-  password: z.string().min(8, "Password is too weak")
+  email: z.string().trim().email("Invalid Email"),
+  password: z.string().min(1, "Password is required")
 });
 
 function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { isAuthenticated, loading, error } = useSelector((state) => state.auth);
+  const { isAuthenticated, loading, loginError } = useSelector((state) => state.auth);
 
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm({ resolver: zodResolver(loginSchema) });
+
+  useEffect(() => {
+    dispatch(clearLoginError());
+  }, [dispatch]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -59,13 +63,17 @@ function Login() {
             <p className="text-slate-400 text-sm mt-1">Sign in to continue coding</p>
           </div>
 
-          {/* Global error */}
-          {error && (
+          {loginError && (
             <div className="mb-4 px-4 py-3 bg-rose-500/10 border border-rose-500/30 rounded-lg flex items-start gap-2">
               <svg className="w-4 h-4 text-rose-400 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
               </svg>
-              <span className="text-sm text-rose-300">{typeof error === 'string' ? error : error.message}</span>
+              <span className="text-sm text-rose-300">
+                {typeof loginError === 'string' ? loginError : loginError.message}
+                {/invalid email or password/i.test(String(loginError)) && (
+                  <> <NavLink to="/signup" className="font-semibold underline">Create an account</NavLink></>
+                )}
+              </span>
             </div>
           )}
 

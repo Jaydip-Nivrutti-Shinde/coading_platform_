@@ -2,7 +2,6 @@ const router = require('express').Router();
 const Notification = require('../models/notification');
 const Read = require('../models/notificationRead');
 const { feedQuery } = require('../utils/notifications');
-const { blockedIds } = require('../utils/accessPolicy');
 const { route, id, fail } = require('../utils/http');
 router.use(require('../middlewares/userMiddleware'));
 router.use((req, res, next) =>
@@ -14,13 +13,13 @@ router.use((req, res, next) =>
         .json({ message: 'Your inbox is temporarily unavailable.' }),
     ),
 );
-async function visible(user) {
-  return { ...feedQuery(user), actorId: { $nin: await blockedIds(user._id) } };
+function visible(user) {
+  return feedQuery(user);
 }
 router.get(
   '/',
   route(async (req, res) => {
-    const query = await visible(req.user);
+    const query = visible(req.user);
     const reads = await Read.find({ userId: req.user._id })
       .select('notificationId')
       .lean();
@@ -56,7 +55,7 @@ router.put(
   route(async (req, res) => {
     // Only events that existed when this request began are marked read.
     const items = await Notification.find({
-      ...(await visible(req.user)),
+      ...visible(req.user),
       createdAt: { $lte: new Date() },
     }).select('_id');
     if (items.length)

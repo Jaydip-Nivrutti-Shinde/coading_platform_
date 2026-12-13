@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { useForm } from 'react-hook-form';
 import { useDispatch, useSelector } from 'react-redux';
 import { setExamSession } from '../authSlice';
 import Editor from '../components/CodeEditor';
@@ -51,8 +50,6 @@ const ProblemPage = () => {
   const ended = !!(examEndsAt && now >= new Date(examEndsAt).getTime());
   const [requestError, setRequestError] = useState('');
 
-  const { handleSubmit } = useForm();
-
   // ═══════════════════════════════════════════════
   // LOGIC — बिल्कुल वैसा ही, कोई बदलाव नहीं
   // ═══════════════════════════════════════════════
@@ -75,12 +72,6 @@ const ProblemPage = () => {
         setProblem(response.data);
         loadedIdentity.current = `${problemId}:${response.data.exam?._id || ''}`;
         if (response.data.exam) dispatch(setExamSession(response.data.exam));
-
-        const wanted = langMap[selectedLanguage]?.toLowerCase();
-        const starter = response.data.startCode?.find(
-          (sc) => sc.language?.toLowerCase() === wanted,
-        );
-        setCode(starter?.initialCode ?? '// Write your code here');
 
         setLoading(false);
       } catch (error) {
@@ -244,19 +235,6 @@ const ProblemPage = () => {
         return 'cpp';
       default:
         return 'javascript';
-    }
-  };
-
-  const getDifficultyColor = (difficulty) => {
-    switch (difficulty) {
-      case 'easy':
-        return 'text-green-500';
-      case 'medium':
-        return 'text-yellow-500';
-      case 'hard':
-        return 'text-red-500';
-      default:
-        return 'text-gray-500';
     }
   };
 
@@ -821,8 +799,29 @@ const ProblemPage = () => {
                                 />
                               </svg>
                             </div>
-                            <h4 className="font-bold text-rose-400">Error</h4>
+                            <h4 className="font-bold text-rose-400">
+                              {runResult.errorType || runResult.status || 'Execution Error'}
+                            </h4>
                           </div>
+                          {(runResult.errorMessage || runResult.error) && (
+                            <p className="mt-3 text-sm text-rose-200 whitespace-pre-wrap">
+                              {runResult.errorMessage || runResult.error}
+                            </p>
+                          )}
+                          {runResult.compilerOutput && (
+                            <pre className="mt-3 overflow-auto rounded-lg bg-[#0d1117] p-3 text-xs text-rose-200">{runResult.compilerOutput}</pre>
+                          )}
+                          {runResult.stderr && (
+                            <pre className="mt-3 overflow-auto rounded-lg bg-[#0d1117] p-3 text-xs text-rose-200">stderr: {runResult.stderr}</pre>
+                          )}
+                          {runResult.stdout && (
+                            <pre className="mt-3 overflow-auto rounded-lg bg-[#0d1117] p-3 text-xs text-slate-200">stdout: {runResult.stdout}</pre>
+                          )}
+                          <p className="mt-3 text-xs text-slate-400">
+                            {runResult.testCasesPassed ?? 0}/{runResult.totalTestCases ?? runResult.testCases?.length ?? 0} test cases passed
+                            {runResult.runtimeMs !== undefined && ` · ${runResult.runtimeMs} ms`}
+                            {runResult.memory !== undefined && ` · ${runResult.memory} KB`}
+                          </p>
                         </div>
 
                         <div className="space-y-3">
@@ -973,10 +972,14 @@ const ProblemPage = () => {
                               />
                             </svg>
                           </div>
-                          <h4 className="font-bold text-lg text-rose-400">
-                            ❌ {submitResult.error || 'Failed'}
+                            <h4 className="font-bold text-lg text-rose-400">
+                            ❌ {submitResult.errorType || submitResult.status || 'Execution Error'}
                           </h4>
                         </div>
+                        {submitResult.error && <p className="text-sm text-rose-200 whitespace-pre-wrap">{submitResult.error}</p>}
+                        {submitResult.compilerOutput && <pre className="overflow-auto rounded-lg bg-[#0d1117] p-3 text-xs text-rose-200">{submitResult.compilerOutput}</pre>}
+                        {submitResult.stderr && <pre className="overflow-auto rounded-lg bg-[#0d1117] p-3 text-xs text-rose-200">stderr: {submitResult.stderr}</pre>}
+                        {submitResult.stdout && <pre className="overflow-auto rounded-lg bg-[#0d1117] p-3 text-xs text-slate-200">stdout: {submitResult.stdout}</pre>}
                         <div className="space-y-2.5 text-sm">
                           <div className="flex justify-between py-2">
                             <span className="text-slate-400">

@@ -9,13 +9,12 @@ import {
   UserRound,
   Bell,
   Gamepad2,
-  Settings,
   Crown,
 } from 'lucide-react';
 import axiosClient from '../utils/axiosClient';
 import { logoutUser } from '../authSlice';
 export default function AppNav() {
-  const { user, exam } = useSelector((s) => s.auth);
+  const { user, exam, logoutError } = useSelector((s) => s.auth);
   const location = useLocation();
   const [unread, setUnread] = useState(0);
   const inExam = exam && new Date(exam.endsAt) > new Date();
@@ -95,14 +94,6 @@ export default function AppNav() {
                   </span>
                 )}
               </NavLink>
-              <NavLink
-                to="/settings"
-                className="icon-button"
-                aria-label="Privacy settings"
-                title="Privacy settings"
-              >
-                <Settings size={18} />
-              </NavLink>
               {user?.role === 'admin' && (
                 <NavLink
                   to="/admin"
@@ -124,14 +115,17 @@ export default function AppNav() {
                 </span>
                 <span className="account-name">{user?.firstName}</span>
               </NavLink>
-              <button
-                className="icon-button"
-                aria-label="Log out"
-                title="Log out"
-                onClick={() => dispatch(logoutUser())}
-              >
-                <LogOut size={18} />
-              </button>
+              <div>
+                <button
+                  className="icon-button"
+                  aria-label="Log out"
+                  title="Log out"
+                  onClick={() => dispatch(logoutUser())}
+                >
+                  <LogOut size={18} />
+                </button>
+                {logoutError && <span role="alert" className="nav-auth-error">{logoutError}</span>}
+              </div>
             </>
           )}
         </div>
